@@ -90,3 +90,8 @@ Thumbs.db
 *.swp
 
 # AI tooling local settings (machine-specific)
+
+# Local dev helper output (machine-specific)
+mobile/my_ip.txt
+mobile/get_ip.bat
+mobile/get_ip.py
