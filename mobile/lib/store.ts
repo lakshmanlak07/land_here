@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { API_URL } from './config';
 import type { TokenOut, UserOut } from './types';
 import { resetServerCache } from './queryClient';
+import { useProgressStore } from './progressStore';
 
 const TOKEN_KEY = 'auth_token';
 // Long-lived refresh token. Stored alongside the access token so a cold start
@@ -89,6 +90,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // and several cached responses contain Pro content that the next account
     // on this device may not be entitled to.
     resetServerCache();
+    // Journey ticks live on the device, not the account. Clear them on EVERY
+    // sign-out (manual, auto after a dead refresh, or account deletion) so they
+    // can't leak into the next account that signs in on this device.
+    useProgressStore.getState().clear();
     set({ token: null, refreshToken: null, user: null, onboarded: false });
     SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
     SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY).catch(() => {});
@@ -146,6 +151,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // /auth/me with the new access token. (A null `me` is a network failure —
         // we keep the tokens and just settle signed-out, mirroring prior behaviour.)
         if (me === 'unauthorized') {
+          let refreshRejected = false;
           if (refreshTok) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 10000);
@@ -158,8 +164,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 signal: controller.signal,
               });
               if (res.ok) pair = (await res.json()) as TokenOut;
+              else if (res.status === 401 || res.status === 403) refreshRejected = true;
             } catch {
-              // network/timeout — pair stays null, falls through to sign-out below.
+              // network/timeout — pair stays null. Tokens are KEPT (see below).
             } finally {
               clearTimeout(timer);
             }
@@ -188,8 +195,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               return;
             }
           }
-          // Refresh failed or no refresh token → both tokens are dead. Clear them.
-          await clearStoredTokens();
+          // Only clear tokens when the server definitively rejected the refresh
+          // (or there is no refresh token). A network failure or 5xx keeps them,
+          // so a flaky connection on arrival doesn't force a fresh login.
+          if (!refreshTok || refreshRejected) await clearStoredTokens();
           settleSignedOut();
           return;
         }

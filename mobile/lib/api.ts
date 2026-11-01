@@ -55,7 +55,9 @@ async function performRefresh(): Promise<string | null> {
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
     if (!res.ok) {
-      logout();
+      // Only a definitive rejection ends the session. A 5xx / gateway error is
+      // the server's problem, not proof the refresh token is dead.
+      if (res.status === 401 || res.status === 403) logout();
       return null;
     }
     const pair = (await res.json()) as TokenOut;
@@ -66,7 +68,8 @@ async function performRefresh(): Promise<string | null> {
     logout();
     return null;
   } catch {
-    logout();
+    // Network failure / timeout: keep the tokens. The request fails for now and
+    // the next attempt (or next launch) can refresh once connectivity returns.
     return null;
   }
 }

@@ -12,6 +12,11 @@ interface ProgressState {
   completedCount: (ids: string[]) => number;
   /** Load persisted progress from AsyncStorage — call once at app start. */
   hydrate: () => Promise<void>;
+  /**
+   * Forget all progress, in memory and on disk. Called on every sign-out so the
+   * next account on this device never sees the previous account's ticks.
+   */
+  clear: () => void;
 }
 
 export const useProgressStore = create<ProgressState>((set, get) => ({
@@ -50,5 +55,10 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
       // Corrupt / missing storage — start fresh, don't block the app.
     }
     set({ hydrated: true });
+  },
+
+  clear: () => {
+    set({ completedIds: {} });
+    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
   },
 }));
