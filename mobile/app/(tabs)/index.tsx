@@ -48,6 +48,10 @@ const TILE_GRADS: Record<string, readonly [string, string, string]> = {
   'visa-practice': ['#9333EA', '#7E22CE', '#6B21A8'],
   arrival:      ['#0284C7', '#0369A1', '#075985'],
   documents:    ['#475569', '#334155', '#1E293B'],
+  toolkit:      ['#0F766E', '#115E59', '#134E4A'],
+  status:       ['#1D4ED8', '#1E40AF', '#1E3A8A'],
+  taxes:        ['#CA8A04', '#A16207', '#854D0E'],
+  travel:       ['#0369A1', '#075985', '#0C4A6E'],
   'scholarship-tracker': ['#CA8A04', '#A16207', '#854D0E'],
 };
 
@@ -166,6 +170,10 @@ export default function HomeScreen() {
     { key: 'arrival', title: 'Arrival day', subtitle: 'Plane to your room', icon: 'navigate-outline', onPress: () => router.push('/checklist/arrival-day' as Href) },
     { key: 'documents', title: 'Document expiry', subtitle: 'Passport, visa, I-20 dates', icon: 'document-lock-outline', onPress: () => router.push('/documents' as Href) },
     { key: 'scholarship-tracker', title: 'My scholarships', subtitle: 'Deadlines and status', icon: 'list-outline', onPress: () => router.push('/scholarship-tracker' as Href) },
+    { key: 'toolkit', title: 'Student toolkit', subtitle: 'Tax, OPT, budget, GPA + 9 more', icon: 'construct-outline', onPress: () => router.push('/student-tools' as Href) },
+    { key: 'status', title: 'Staying in status', subtitle: 'Credits, address, I-20 date', icon: 'shield-checkmark-outline', onPress: () => router.push('/checklist/staying-in-status' as Href) },
+    { key: 'taxes', title: 'Taxes', subtitle: 'Form 8843 and 1040-NR', icon: 'receipt-outline', onPress: () => router.push('/checklist/taxes' as Href) },
+    { key: 'travel', title: 'Travel & re-entry', subtitle: 'Trips home, signatures', icon: 'earth-outline', onPress: () => router.push('/checklist/travel-reentry' as Href) },
   ];
 
   // Lead the grid with tiles matching the user's onboarding answers. A stable
@@ -187,6 +195,9 @@ export default function HomeScreen() {
       case 'documents': return concerns.includes('visa');
       case 'scholarship-tracker': return user?.wants_scholarships === true;
       case 'scholarships': return user?.wants_scholarships === true;
+      case 'status': return concerns.includes('visa');
+      case 'taxes': return user?.wants_to_work === true;
+      case 'toolkit': return concerns.includes('money');
       default: return false;
     }
   };
