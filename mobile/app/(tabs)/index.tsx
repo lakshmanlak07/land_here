@@ -6,7 +6,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../lib/store';
@@ -148,6 +148,7 @@ export default function HomeScreen() {
     { key: 'scholarships', title: 'Scholarships', subtitle: 'Official sources only', icon: 'ribbon-outline', onPress: () => router.push('/scholarships') },
     { key: 'work-hours', title: 'Work hours', subtitle: 'Work rules for students', icon: 'briefcase-outline', onPress: () => router.push('/work-hours') },
     { key: 'visa', title: 'Visa steps', subtitle: 'Your step-by-step guide', icon: 'compass-outline', onPress: () => router.push('/(tabs)/journey') },
+    { key: 'deadlines', title: 'My deadlines', subtitle: 'Dated checklist from your I-20', icon: 'calendar-outline', onPress: () => router.push('/deadlines' as Href) },
   ];
 
   // Lead the grid with tiles matching the user's onboarding answers. A stable
