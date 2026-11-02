@@ -46,6 +46,9 @@ const TILE_GRADS: Record<string, readonly [string, string, string]> = {
   'work-rules': ['#16A34A', '#15803D', '#166534'],
   packing:      ['#EA580C', '#C2410C', '#9A3412'],
   'visa-practice': ['#9333EA', '#7E22CE', '#6B21A8'],
+  arrival:      ['#0284C7', '#0369A1', '#075985'],
+  documents:    ['#475569', '#334155', '#1E293B'],
+  'scholarship-tracker': ['#CA8A04', '#A16207', '#854D0E'],
 };
 
 // User's self-reported onboarding stage → the journey phase it corresponds to.
@@ -160,6 +163,9 @@ export default function HomeScreen() {
     { key: 'work-rules', title: 'CPT & OPT', subtitle: 'Work rules, explained', icon: 'school-outline', onPress: () => router.push('/checklist/work-authorization' as Href) },
     { key: 'packing', title: 'Packing list', subtitle: 'Carry-on essentials first', icon: 'bag-handle-outline', onPress: () => router.push('/checklist/packing' as Href) },
     { key: 'visa-practice', title: 'Interview practice', subtitle: 'Common F-1 questions', icon: 'mic-outline', onPress: () => router.push('/visa-practice' as Href) },
+    { key: 'arrival', title: 'Arrival day', subtitle: 'Plane to your room', icon: 'navigate-outline', onPress: () => router.push('/checklist/arrival-day' as Href) },
+    { key: 'documents', title: 'Document expiry', subtitle: 'Passport, visa, I-20 dates', icon: 'document-lock-outline', onPress: () => router.push('/documents' as Href) },
+    { key: 'scholarship-tracker', title: 'My scholarships', subtitle: 'Deadlines and status', icon: 'list-outline', onPress: () => router.push('/scholarship-tracker' as Href) },
   ];
 
   // Lead the grid with tiles matching the user's onboarding answers. A stable
@@ -177,6 +183,9 @@ export default function HomeScreen() {
       case 'visa-practice': return concerns.includes('visa');
       case 'work-rules': return user?.wants_to_work === true;
       case 'first-30': return concerns.includes('settling_in');
+      case 'arrival': return concerns.includes('settling_in');
+      case 'documents': return concerns.includes('visa');
+      case 'scholarship-tracker': return user?.wants_scholarships === true;
       case 'scholarships': return user?.wants_scholarships === true;
       default: return false;
     }

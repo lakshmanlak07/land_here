@@ -29,6 +29,20 @@ export const CHECKLISTS: Checklist[] = [
     ],
   },
   {
+    id: 'arrival-day',
+    title: 'Arrival day',
+    subtitle: 'From the plane to your room',
+    items: [
+      { id: 'window', group: 'Before you fly', title: 'Land no earlier than 30 days before your program start', detail: 'F-1 students cannot enter more than 30 days before the start date on the I-20.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/2023/05/what-to-know-about-new-student-visa-guidance' },
+      { id: 'pickup', group: 'Before you fly', title: 'Plan the ride from the airport', detail: 'Check your school\u2019s airport shuttle or arrival pickup, and know the bus/train route as a backup.', kind: 'suggestion' },
+      { id: 'cbp', group: 'At the airport', title: 'At passport control, keep passport, visa and I-20 in hand', detail: 'The CBP officer may also ask for your admission letter and financial documents. Answer briefly and truthfully.', kind: 'official', sourceUrl: 'https://www.cbp.gov/travel/international-visitors' },
+      { id: 'cash', group: 'At the airport', title: 'Declare cash over $10,000', detail: 'Carrying more than $10,000 (total, including family members travelling with you) must be reported to CBP. It is legal; not declaring it is not.', kind: 'official', sourceUrl: 'https://www.cbp.gov/travel/international-visitors/money-and-other-instruments' },
+      { id: 'food', group: 'At the airport', title: 'Declare all food', detail: 'Some food is allowed if declared; undeclared items can mean fines.', kind: 'official', sourceUrl: 'https://www.cbp.gov/travel/international-visitors/agricultural-items' },
+      { id: 'connect', group: 'First evening', title: 'Tell family you arrived; get online', detail: 'Airport or campus Wi-Fi first, then a US SIM/eSIM.', kind: 'suggestion' },
+      { id: 'i94-check', group: 'First evening', title: 'Check your I-94 within a few days', detail: 'Make sure it shows F-1 and D/S; fix errors early.', kind: 'official', sourceUrl: 'https://i94.cbp.dhs.gov' },
+    ],
+  },
+  {
     id: 'work-authorization',
     title: 'Work rules: CPT, OPT, STEM OPT',
     subtitle: 'What you can do, and when (F-1)',
