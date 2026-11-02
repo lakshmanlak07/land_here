@@ -40,6 +40,8 @@ const TILE_GRADS: Record<string, readonly [string, string, string]> = {
   scholarships: ['#7C3AED', '#6D28D9', '#5B21B6'],
   'work-hours': ['#059669', '#047857', '#065F46'],
   visa:         ['#B5163F', '#8E1133', '#6B0F2C'],
+  deadlines:    ['#DB2777', '#BE185D', '#9D174D'],
+  'hours-log':  ['#0D9488', '#0F766E', '#115E59'],
 };
 
 // User's self-reported onboarding stage → the journey phase it corresponds to.
@@ -149,6 +151,7 @@ export default function HomeScreen() {
     { key: 'work-hours', title: 'Work hours', subtitle: 'Work rules for students', icon: 'briefcase-outline', onPress: () => router.push('/work-hours') },
     { key: 'visa', title: 'Visa steps', subtitle: 'Your step-by-step guide', icon: 'compass-outline', onPress: () => router.push('/(tabs)/journey') },
     { key: 'deadlines', title: 'My deadlines', subtitle: 'Dated checklist from your I-20', icon: 'calendar-outline', onPress: () => router.push('/deadlines' as Href) },
+    { key: 'hours-log', title: 'Hours log', subtitle: 'Stay within the 20 h/week limit', icon: 'time-outline', onPress: () => router.push('/hours-log' as Href) },
   ];
 
   // Lead the grid with tiles matching the user's onboarding answers. A stable
@@ -161,6 +164,8 @@ export default function HomeScreen() {
       case 'money': return concerns.includes('money');
       case 'necessities': return concerns.includes('housing') || concerns.includes('settling_in');
       case 'work-hours': return user?.wants_to_work === true;
+      case 'hours-log': return user?.wants_to_work === true;
+      case 'deadlines': return concerns.includes('visa');
       case 'scholarships': return user?.wants_scholarships === true;
       default: return false;
     }
