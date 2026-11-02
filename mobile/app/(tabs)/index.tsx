@@ -42,6 +42,10 @@ const TILE_GRADS: Record<string, readonly [string, string, string]> = {
   visa:         ['#B5163F', '#8E1133', '#6B0F2C'],
   deadlines:    ['#DB2777', '#BE185D', '#9D174D'],
   'hours-log':  ['#0D9488', '#0F766E', '#115E59'],
+  'first-30':   ['#2563EB', '#1D4ED8', '#1E40AF'],
+  'work-rules': ['#16A34A', '#15803D', '#166534'],
+  packing:      ['#EA580C', '#C2410C', '#9A3412'],
+  'visa-practice': ['#9333EA', '#7E22CE', '#6B21A8'],
 };
 
 // User's self-reported onboarding stage → the journey phase it corresponds to.
@@ -152,6 +156,10 @@ export default function HomeScreen() {
     { key: 'visa', title: 'Visa steps', subtitle: 'Your step-by-step guide', icon: 'compass-outline', onPress: () => router.push('/(tabs)/journey') },
     { key: 'deadlines', title: 'My deadlines', subtitle: 'Dated checklist from your I-20', icon: 'calendar-outline', onPress: () => router.push('/deadlines' as Href) },
     { key: 'hours-log', title: 'Hours log', subtitle: 'Stay within the 20 h/week limit', icon: 'time-outline', onPress: () => router.push('/hours-log' as Href) },
+    { key: 'first-30', title: 'First 30 days', subtitle: 'What to do after you land', icon: 'airplane-outline', onPress: () => router.push('/checklist/first-30-days' as Href) },
+    { key: 'work-rules', title: 'CPT & OPT', subtitle: 'Work rules, explained', icon: 'school-outline', onPress: () => router.push('/checklist/work-authorization' as Href) },
+    { key: 'packing', title: 'Packing list', subtitle: 'Carry-on essentials first', icon: 'bag-handle-outline', onPress: () => router.push('/checklist/packing' as Href) },
+    { key: 'visa-practice', title: 'Interview practice', subtitle: 'Common F-1 questions', icon: 'mic-outline', onPress: () => router.push('/visa-practice' as Href) },
   ];
 
   // Lead the grid with tiles matching the user's onboarding answers. A stable
@@ -166,6 +174,9 @@ export default function HomeScreen() {
       case 'work-hours': return user?.wants_to_work === true;
       case 'hours-log': return user?.wants_to_work === true;
       case 'deadlines': return concerns.includes('visa');
+      case 'visa-practice': return concerns.includes('visa');
+      case 'work-rules': return user?.wants_to_work === true;
+      case 'first-30': return concerns.includes('settling_in');
       case 'scholarships': return user?.wants_scholarships === true;
       default: return false;
     }

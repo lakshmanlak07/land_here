@@ -69,7 +69,7 @@ export default function HoursLogScreen() {
           F-1 students can work up to {WEEKLY_LIMIT_IN_SESSION} hours a week on campus while school is in session, and full-time during official breaks. Off-campus work needs separate authorization.
         </Text>
         <Pressable onPress={() => Linking.openURL(WORK_RULE_SOURCE).catch(() => {})} accessibilityRole="link">
-          <Text style={{ color: colors.primary }}>Official rule · Study in the States</Text>
+          <Text style={{ color: colors.primary }}>Official rule · USCIS</Text>
         </Pressable>
         <Card>
           <View style={{ gap: 8 }}>

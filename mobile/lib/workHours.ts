@@ -1,12 +1,12 @@
 /**
  * F-1 on-campus work-hours tracker. Pure; checked by lib/workHours.check.ts.
  *
- * Official rule (8 CFR 214.2(f)(9)(i); DHS Study in the States): on-campus employment is limited to
+ * Official rule (8 CFR 214.2(f)(9)(i); USCIS employer handbook M-274 §7.4.2): on-campus employment is limited to
  * 20 hours per week while school is in session; full-time is allowed during official school breaks
  * if you are eligible and intend to register for the next term. Off-campus work needs separate
  * authorization (CPT/OPT) and is NOT covered by this tracker.
  */
-export const WORK_RULE_SOURCE = 'https://studyinthestates.dhs.gov/students/work/working-in-the-united-states';
+export const WORK_RULE_SOURCE = 'https://www.uscis.gov/i-9-central/form-i-9-resources/handbook-for-employers-m-274/70-evidence-of-employment-authorization-for-certain-categories/74-exchange-visitors-and-students/742-f-1-and-m-1-nonimmigrant-students';
 export const WEEKLY_LIMIT_IN_SESSION = 20;
 
 export type Shift = { date: string; hours: number }; // YYYY-MM-DD
