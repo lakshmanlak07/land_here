@@ -50,6 +50,7 @@ const TILE_GRADS: Record<string, readonly [string, string, string]> = {
   documents:    ['#475569', '#334155', '#1E293B'],
   toolkit:      ['#0F766E', '#115E59', '#134E4A'],
   campus:       ['#7C2D12', '#9A3412', '#7C2D12'],
+  lifekit:      ['#4D7C0F', '#3F6212', '#365314'],
   status:       ['#1D4ED8', '#1E40AF', '#1E3A8A'],
   taxes:        ['#CA8A04', '#A16207', '#854D0E'],
   travel:       ['#0369A1', '#075985', '#0C4A6E'],
@@ -171,6 +172,7 @@ export default function HomeScreen() {
     { key: 'arrival', title: 'Arrival day', subtitle: 'Plane to your room', icon: 'navigate-outline', onPress: () => router.push('/checklist/arrival-day' as Href) },
     { key: 'documents', title: 'Document expiry', subtitle: 'Passport, visa, I-20 dates', icon: 'document-lock-outline', onPress: () => router.push('/documents' as Href) },
     { key: 'scholarship-tracker', title: 'My scholarships', subtitle: 'Deadlines and status', icon: 'list-outline', onPress: () => router.push('/scholarship-tracker' as Href) },
+    { key: 'lifekit', title: 'Life kit', subtitle: '50 tools: money, study, travel', icon: 'apps-outline', onPress: () => router.push('/life-kit' as Href) },
     { key: 'campus', title: 'Campus toolkit', subtitle: 'Final grade, study plan, split costs + 9', icon: 'calculator-outline', onPress: () => router.push('/campus' as Href) },
     { key: 'toolkit', title: 'Student toolkit', subtitle: 'Tax, OPT, budget, GPA + 9 more', icon: 'construct-outline', onPress: () => router.push('/student-tools' as Href) },
     { key: 'status', title: 'Staying in status', subtitle: 'Credits, address, I-20 date', icon: 'shield-checkmark-outline', onPress: () => router.push('/checklist/staying-in-status' as Href) },
@@ -200,6 +202,7 @@ export default function HomeScreen() {
       case 'status': return concerns.includes('visa');
       case 'taxes': return user?.wants_to_work === true;
       case 'toolkit': return concerns.includes('money');
+      case 'lifekit': return concerns.includes('money') || concerns.includes('settling_in');
       default: return false;
     }
   };
