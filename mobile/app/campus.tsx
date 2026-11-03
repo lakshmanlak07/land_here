@@ -187,9 +187,9 @@ function Phone({ colors }: { colors: Colors }) {
   const res = comparePlans(safe.map((r) => ({ name: r.name, monthly: num(r.monthly), upfront: num(r.upfront) || 0 })));
   return (<>
     {safe.map((r, i) => (<Row key={i} colors={colors}><Flex w={2}><In colors={colors} label="Plan" value={r.name} onChange={set(i, 'name')} numeric={false} /></Flex>
-      <Flex><In colors={colors} label="$/month (incl. taxes)" value={r.monthly} onChange={set(i, 'monthly')} /></Flex><Flex><In colors={colors} label="Upfront $" value={r.upfront} onChange={set(i, 'upfront')} /></Flex></Row>))}
+      <Flex><In colors={colors} label="Monthly cost $ (incl. taxes)" value={r.monthly} onChange={set(i, 'monthly')} /></Flex><Flex><In colors={colors} label="Upfront $" value={r.upfront} onChange={set(i, 'upfront')} /></Flex></Row>))}
     <Small colors={colors} label="Add plan" onPress={() => setRows([...safe, { name: '', monthly: '', upfront: '0' }])} />
-    {res.length ? <Out colors={colors} title="Cheapest over 12 months" big={`${res[0].name}: ${money(res[0].total)}`} lines={res.map((p) => `${p.name}: ${money(p.total)} (${money(p.perMonth)}/month)`)} /> : null}
+    {res.length ? <Out colors={colors} title="Cheapest over 12 months" big={`${res[0].name}: ${money(res[0].total)}`} lines={res.map((p) => `${p.name}: ${money(p.total)} (${money(p.perMonth)} a month)`)} /> : null}
   </>);
 }
 function Dining({ colors }: { colors: Colors }) {
