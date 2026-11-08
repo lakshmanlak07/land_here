@@ -5,12 +5,8 @@ uvicorn[standard]
 sqlalchemy
 alembic
 psycopg2-binary
-python-jose[cryptography]
-# python-jose pulls `ecdsa`, which carries PYSEC-2026-1325 with NO upstream fix
-# as of 2026-08-18. Assessed and accepted: this app signs and verifies JWTs with
-# HS256 only (app/core/config.py ALGORITHM), which is HMAC — the ecdsa package's
-# EC code paths are never reached, and no attacker-controlled EC key or
-# signature ever enters the process. Revisit if ALGORITHM ever becomes ES*.
+# PyJWT replaces python-jose (drops the unpatched `ecdsa` dependency, PYSEC-2026-1325).
+PyJWT>=2.10
 passlib[bcrypt]
 bcrypt==4.0.1
 python-dotenv
