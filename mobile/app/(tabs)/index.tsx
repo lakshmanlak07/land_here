@@ -20,7 +20,10 @@ import { FadeInView } from '../../components/FadeInView';
 import { SkeletonBlock } from '../../components/Skeleton';
 import { CAMPUS_QUERIES } from '../../constants/campusQueries';
 import { getCountryName } from '../../constants/countries';
-import api from '../../lib/api';
+import api, { getJourney } from '../../lib/api';
+import { Mascot } from '../../components/Mascot';
+import { useGameStore } from '../../lib/gameStore';
+import { dayOf, level, streak } from '../../lib/gamify';
 
 // Fully-locked premium features (show a lock badge on their Home tile).
 // Rankings and Journey are NOT here — they have free previews (top 10 / first half).
@@ -108,16 +111,14 @@ export default function HomeScreen() {
   const user = useAuthStore((st) => st.user);
   const router = useRouter();
   const completedIds = useProgressStore((st) => st.completedIds);
+  const game = useGameStore((st) => st.game);
+  const todayKey = dayOf(new Date());
+  const todayTasks = game.log[todayKey] ?? 0;
+  const dayStreak = streak(game.log, todayKey);
 
   const { data: journey, isLoading: journeyLoading, isError: journeyError, refetch: refetchJourney, isRefetching } = useQuery<JourneyOut>({
     queryKey: ['journey', user?.origin_country_code, user?.destination_country_code],
-    queryFn: async () => {
-      const params: Record<string, string> = {};
-      if (user?.destination_country_code) params.destination = user.destination_country_code;
-      if (user?.origin_country_code) params.origin = user.origin_country_code;
-      const { data } = await api.get<JourneyOut>('/info/journey', { params });
-      return data;
-    },
+    queryFn: () => getJourney<JourneyOut>(user?.origin_country_code, user?.destination_country_code),
     enabled: !!user?.destination_country_code,
   });
 
@@ -339,6 +340,21 @@ export default function HomeScreen() {
               <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
             </PressableScale>
           )}
+
+          {/* ───────── My path: streak, XP and the checklist game ───────── */}
+          <PressableScale style={s.setupCard} haptic onPress={() => router.push('/quest' as Href)}>
+            <Mascot size={54} mood={todayTasks >= game.goal ? 'cheer' : 'happy'} />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.setupTitle, { color: colors.textPrimary }]}>My path</Text>
+              <Text style={[s.setupBody, { color: colors.textSecondary }]}>
+                {dayStreak}-day streak · {game.xp} XP · level {level(game.xp).level}
+              </Text>
+              <Text style={[s.setupBody, { color: colors.primary, fontWeight: '700' }]}>
+                {todayTasks >= game.goal ? 'Daily goal done' : `${todayTasks}/${game.goal} tasks today`}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+          </PressableScale>
 
           {/* ───────── Quick-access gradient tiles ───────── */}
           <View style={s.grid}>

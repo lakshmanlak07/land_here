@@ -33,7 +33,8 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-iap",
-      "expo-font"
+      "expo-font",
+      "expo-notifications"
     ]
   }
 }

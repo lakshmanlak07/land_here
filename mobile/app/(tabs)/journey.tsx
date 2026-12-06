@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import api from '../../lib/api';
+import { getJourney } from '../../lib/api';
 import { useAuthStore } from '../../lib/store';
 import { useTheme } from '../../context/ThemeContext';
 import { useProgressStore } from '../../lib/progressStore';
@@ -148,13 +148,7 @@ export default function JourneyScreen() {
 
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<JourneyOut>({
     queryKey: ['journey', user?.origin_country_code, user?.destination_country_code],
-    queryFn: async () => {
-      const params: Record<string, string> = {};
-      if (user?.destination_country_code) params.destination = user.destination_country_code;
-      if (user?.origin_country_code) params.origin = user.origin_country_code;
-      const { data } = await api.get<JourneyOut>('/info/journey', { params });
-      return data;
-    },
+    queryFn: () => getJourney<JourneyOut>(user?.origin_country_code, user?.destination_country_code),
     enabled: !!user?.destination_country_code,
     staleTime: 1000 * 60 * 5, // 5 min — journey data is not real-time
   });

@@ -15,6 +15,8 @@ import { useProgressStore } from '../lib/progressStore';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { SplashScreen } from '../components/SplashScreen';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { Celebration } from '../components/Celebration';
+import { useGameStore } from '../lib/gameStore';
 
 // Created in lib/queryClient.ts so the auth store can reset it on sign-in
 // and sign-out — see resetServerCache there.
@@ -71,6 +73,11 @@ export default function RootLayout() {
     hydrateProgress();
   }, [hydrate, hydrateProgress]);
 
+  // XP, streak and badges are per account: reload them whenever the signed-in user changes.
+  const userId = useAuthStore((s) => s.user?.id ?? 'guest');
+  const loadGame = useGameStore((s) => s.load);
+  useEffect(() => { loadGame(userId); }, [loadGame, userId]);
+
   return (
     // GestureHandlerRootView must wrap the whole app so gesture-handler and
     // Reanimated work everywhere. flex:1 lets it fill the screen.
@@ -82,6 +89,7 @@ export default function RootLayout() {
                 the instant the splash dismisses — no second flash. Navigation is
                 themed from our tokens so dark mode has no white default surfaces. */}
             <ThemedNavigation />
+            <Celebration />
             {!ready && (
               <View style={StyleSheet.absoluteFill}>
                 <SplashScreen onFinish={() => setReady(true)} />

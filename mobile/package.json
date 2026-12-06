@@ -16,6 +16,7 @@
     "expo-image": "~3.0.11",
     "expo-linear-gradient": "~15.0.8",
     "expo-linking": "~8.0.12",
+    "expo-notifications": "~0.32.17",
     "expo-router": "~6.0.24",
     "expo-secure-store": "~15.0.8",
     "expo-status-bar": "~3.0.9",
@@ -43,7 +44,7 @@
     "web": "expo start --web",
     "check:env": "node --experimental-strip-types lib/checkBuildEnv.ts",
     "check:env:dev": "node --experimental-strip-types lib/checkBuildEnv.ts --dev",
-    "check": "node --experimental-strip-types lib/urlPolicy.check.ts && node --experimental-strip-types lib/deadlines.check.ts && node --experimental-strip-types lib/workHours.check.ts && node --experimental-strip-types lib/checklists.check.ts && node --experimental-strip-types lib/docExpiry.check.ts && node --experimental-strip-types lib/studentTools.check.ts && node --experimental-strip-types lib/campusTools.check.ts && node --experimental-strip-types lib/lifeKit.check.ts",
+    "check": "node --experimental-strip-types lib/urlPolicy.check.ts && node --experimental-strip-types lib/deadlines.check.ts && node --experimental-strip-types lib/workHours.check.ts && node --experimental-strip-types lib/checklists.check.ts && node --experimental-strip-types lib/docExpiry.check.ts && node --experimental-strip-types lib/studentTools.check.ts && node --experimental-strip-types lib/campusTools.check.ts && node --experimental-strip-types lib/lifeKit.check.ts && node --experimental-strip-types lib/gamify.check.ts",
     "eas-build-pre-install": "node --experimental-strip-types lib/checkBuildEnv.ts",
     "lint": "eslint ."
   },

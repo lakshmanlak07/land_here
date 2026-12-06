@@ -2,6 +2,7 @@
 // the default export: axios exposes both ways, and the named form is what the
 // import/no-named-as-default-member rule expects. Behaviour is identical.
 import { create as createAxios, isAxiosError, type InternalAxiosRequestConfig } from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from './store';
 import type { TokenOut } from './types';
 
@@ -147,6 +148,29 @@ export function getErrorMessage(
     }
   }
   return fallback;
+}
+
+/**
+ * Journey steps, with an offline copy. A successful response is saved on the device under the signed-in
+ * account's id; when the server can't be reached at all (no response), the last saved copy is returned
+ * instead. An answer from the server (401, 403, 5xx) is never masked by the copy.
+ */
+export async function getJourney<T>(origin?: string | null, destination?: string | null): Promise<T> {
+  const params: Record<string, string> = {};
+  if (destination) params.destination = destination;
+  if (origin) params.origin = origin;
+  const key = `offline:journey:${useAuthStore.getState().user?.id ?? 'guest'}:${origin ?? ''}:${destination ?? ''}`;
+  try {
+    const { data } = await api.get<T>('/info/journey', { params });
+    AsyncStorage.setItem(key, JSON.stringify(data)).catch(() => {});
+    return data;
+  } catch (e) {
+    if (isAxiosError(e) && !e.response) {
+      const raw = await AsyncStorage.getItem(key).catch(() => null);
+      if (raw) { try { return JSON.parse(raw) as T; } catch { /* corrupt copy: surface the network error */ } }
+    }
+    throw e;
+  }
 }
 
 export default api;

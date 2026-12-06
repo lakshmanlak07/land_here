@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useGameStore } from './gameStore';
 
 const STORAGE_KEY = 'journey_completed_ids';
 
@@ -33,6 +34,7 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
       next = { ...cur, [id]: true };
     }
     set({ completedIds: next });
+    useGameStore.getState().tick(!cur[id]); // XP + streak for journey steps too
     // Persist in the background — never block the UI on storage.
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   },

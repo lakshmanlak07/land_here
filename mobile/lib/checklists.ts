@@ -2,8 +2,17 @@
  * Static, source-linked checklists (US / F-1). Pure data + progress helper; checked by lib/checklists.check.ts.
  * Every item is either an official rule (with an official source) or a labelled suggestion.
  */
-export type ChecklistItem = { id: string; title: string; detail: string; kind: 'official' | 'suggestion'; sourceUrl?: string; group?: string };
-export type Checklist = { id: string; title: string; subtitle: string; items: ChecklistItem[] };
+export type ChecklistItem = {
+  id: string; title: string; detail: string; kind: 'official' | 'suggestion'; sourceUrl?: string; group?: string;
+  /** Step-by-step guide, shown when the task is opened. */
+  steps?: string[];
+  /** Documents to have ready for this task. */
+  docs?: string[];
+  /** Phone number to dial (opens the dialer, never calls by itself). */
+  tel?: string;
+};
+/** `info` lists (FAQ, contacts) are read, not ticked: no checkbox, no XP. */
+export type Checklist = { id: string; title: string; subtitle: string; items: ChecklistItem[]; info?: boolean };
 
 const SITS = 'https://studyinthestates.dhs.gov';
 const WORK_SRC = 'https://www.uscis.gov/i-9-central/form-i-9-resources/handbook-for-employers-m-274/70-evidence-of-employment-authorization-for-certain-categories/74-exchange-visitors-and-students/742-f-1-and-m-1-nonimmigrant-students';
@@ -267,9 +276,232 @@ export const CHECKLISTS: Checklist[] = [
       { id: 'counsel', title: 'Free counselling is available on campus', detail: 'Homesickness and stress are common in the first year; reaching out early helps.', kind: 'suggestion' },
     ],
   },
+  {
+    id: 'visa-f1',
+    title: 'F-1 visa checklist',
+    subtitle: 'From I-20 to interview',
+    items: [
+      { id: 'i20', title: 'Receive and check your I-20', detail: 'Check your name, date of birth, program and dates match your passport. Ask your school to fix errors before you pay any fee.', kind: 'official', sourceUrl: SITS, docs: ['Passport', 'Admission letter'] },
+      { id: 'sevis-fee', title: 'Pay the I-901 SEVIS fee', detail: 'Pay at least 3 business days before your interview and keep the receipt. The current amount is on the official payment site.', kind: 'official', sourceUrl: 'https://www.fmjfee.com/', docs: ['I-20 (for your SEVIS ID)', 'Passport'], steps: ['Open the official I-901 site', 'Enter your SEVIS ID and school code from the I-20', 'Pay, then save and print the receipt'] },
+      { id: 'ds160', title: 'Complete the DS-160 form', detail: 'The online nonimmigrant visa application. Save your application ID as you go; the form times out.', kind: 'official', sourceUrl: 'https://ceac.state.gov/genniv/', docs: ['Passport', 'I-20', 'Digital photo', 'Travel and education history'], steps: ['Pick the embassy or consulate where you will interview', 'Fill in each section and save often', 'Upload your photo', 'Submit and print the confirmation page with the barcode'] },
+      { id: 'appointment', title: 'Pay the visa fee and book the interview', detail: 'An F-1 visa can be issued up to 365 days before your program start date. Fees and booking steps are on the State Department page.', kind: 'official', sourceUrl: 'https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html', docs: ['DS-160 confirmation', 'Passport'] },
+      { id: 'documents', title: 'Put your interview documents in one folder', detail: 'Bring originals. The officer may not ask for all of them, but have them ready.', kind: 'official', sourceUrl: 'https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html', docs: ['Passport', 'DS-160 confirmation page', 'Fee payment receipt', 'Photo', 'I-20', 'SEVIS fee receipt', 'Transcripts and test scores', 'Proof of funds'] },
+      { id: 'practice', title: 'Practise the interview', detail: 'Short, honest answers about your school, your funding and your plans. Use Interview practice in LandHere.', kind: 'suggestion' },
+      { id: 'after', title: 'After approval: check the visa stamp', detail: 'When your passport comes back, check the name, visa class (F-1) and dates on the stamp.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'housing',
+    title: 'Housing before you arrive',
+    subtitle: 'Have a bed sorted before the flight',
+    items: [
+      { id: 'on-off', title: 'Decide: on campus or off campus', detail: 'Campus housing is simpler for a first year (no credit check, furniture included). Check your school’s housing page for what it offers international students.', kind: 'suggestion' },
+      { id: 'apply', title: 'Apply for campus housing by your school’s date', detail: 'Housing forms often open right after you accept your offer and can fill up. The date is on your school’s housing page.', kind: 'suggestion', docs: ['Student ID number', 'Admission letter'] },
+      { id: 'scam', title: 'Renting off campus? Never pay before seeing the place', detail: 'Rental scams ask for deposits by wire, gift card or crypto for places you haven’t seen. Ask a friend or your school’s off-campus housing office to view it for you.', kind: 'official', sourceUrl: 'https://www.ftc.gov/news-events/data-visualizations/data-spotlight/2025/12/rental-scams-hit-home-65-million-reported-losses' },
+      { id: 'temp', title: 'Book temporary housing for the first nights if needed', detail: 'If your room is not ready on the day you land, book a few nights near campus and ask your international office about early arrival options.', kind: 'suggestion' },
+      { id: 'address', title: 'Write down your US address', detail: 'You need it on arrival forms and must give it to your school after you arrive.', kind: 'official', sourceUrl: SITS },
+      { id: 'movein', title: 'Check the move-in date and what is provided', detail: 'Ask whether bedding, kitchen items and internet are included so you know what to buy in the first week.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'health-insurance',
+    title: 'Health insurance',
+    subtitle: 'Sort cover before classes start',
+    items: [
+      { id: 'school-plan', title: 'Read your school’s insurance requirement', detail: 'Most universities require health insurance and enrol you in the student plan automatically. The rule and the price are on your school’s student health page.', kind: 'suggestion' },
+      { id: 'waiver', title: 'Decide: school plan or waiver', detail: 'If you have other cover you may be able to waive the school plan, but only if it meets the school’s minimums and you apply by the waiver date.', kind: 'suggestion', docs: ['Policy document of your other plan'] },
+      { id: 'immunization', title: 'Submit your immunization records', detail: 'Schools ask for vaccine records before registration; missing forms can put a hold on your account. Get them signed by a doctor at home.', kind: 'suggestion', docs: ['Vaccination record in English', 'School health form'] },
+      { id: 'terms', title: 'Learn four words: premium, deductible, copay, in-network', detail: 'They decide what a visit really costs you. The Doctor bill tool in Student toolkit works through an example.', kind: 'suggestion' },
+      { id: 'card', title: 'Save your insurance card on your phone', detail: 'Clinics ask for it first. Note the member ID and the phone number on the back.', kind: 'suggestion' },
+      { id: 'meds', title: 'Bring prescriptions for medicine you take', detail: 'Keep medicines in original packaging with a copy of the prescription, and check they are allowed in the US.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'enrollment',
+    title: 'University enrollment',
+    subtitle: 'From offer to first class',
+    items: [
+      { id: 'accept', title: 'Accept your offer and pay the deposit', detail: 'The deadline and amount are in your admission letter or portal.', kind: 'suggestion' },
+      { id: 'portal', title: 'Activate your student account and .edu email', detail: 'Everything after this (housing, registration, bills) arrives at the school email. Check it daily.', kind: 'suggestion' },
+      { id: 'i20-request', title: 'Request your I-20', detail: 'Your school issues the I-20 after you show proof of funding and a passport copy.', kind: 'official', sourceUrl: SITS, docs: ['Passport copy', 'Bank statements or sponsor letter', 'Scholarship letter if any'] },
+      { id: 'transcripts', title: 'Send final transcripts and test scores', detail: 'Schools usually need official final documents before your first term; missing ones can block registration.', kind: 'suggestion', docs: ['Final transcripts', 'Degree or leaving certificate', 'Test score reports'] },
+      { id: 'orientation', title: 'Sign up for international student orientation', detail: 'Often mandatory, and where your SEVIS check-in happens.', kind: 'suggestion' },
+      { id: 'checkin', title: 'Complete immigration check-in after you land', detail: 'Your school must register you in SEVIS after arrival so your record becomes active.', kind: 'official', sourceUrl: SITS, docs: ['Passport', 'Visa', 'I-20', 'I-94 record'] },
+      { id: 'register', title: 'Register for a full-time course load', detail: 'F-1 students must enrol full-time each fall and spring. See the Staying in status checklist.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/students/maintaining-status' },
+      { id: 'bill', title: 'Pay your term bill or set up a payment plan', detail: 'Due dates and plans are on your school’s bursar or student accounts page.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'first-week',
+    title: 'First week at university',
+    subtitle: 'Seven days, the essentials',
+    items: [
+      { id: 'checkin', group: 'Day 1–2', title: 'Check in with the international student office', detail: 'Bring your documents. This activates your SEVIS record.', kind: 'official', sourceUrl: SITS, docs: ['Passport', 'Visa', 'I-20', 'I-94 record'] },
+      { id: 'id', group: 'Day 1–2', title: 'Collect your campus ID card', detail: 'It opens buildings and is often your bus pass and library card.', kind: 'suggestion' },
+      { id: 'sim', group: 'Day 1–2', title: 'Get a US phone number', detail: 'See the Phone and SIM checklist.', kind: 'suggestion' },
+      { id: 'wifi', group: 'Day 1–2', title: 'Connect to campus Wi-Fi and set up two-factor login', detail: 'You need it for email, the course site and registration.', kind: 'suggestion' },
+      { id: 'orientation', group: 'Day 3–5', title: 'Go to orientation', detail: 'You meet advisors and other new students, and learn the rules that apply to you.', kind: 'suggestion' },
+      { id: 'tour', group: 'Day 3–5', title: 'Walk to each of your classrooms', detail: 'Find the buildings before the first day, plus the library, health centre and dining hall.', kind: 'suggestion' },
+      { id: 'bank', group: 'Day 3–5', title: 'Open a bank account', detail: 'See the Banking checklist.', kind: 'suggestion' },
+      { id: 'basics', group: 'Day 6–7', title: 'Buy bedding, kitchen basics and groceries', detail: 'Ask older students where the cheap stores are and whether there is a free shuttle.', kind: 'suggestion' },
+      { id: 'advisor', group: 'Day 6–7', title: 'Meet your academic advisor', detail: 'Confirm your classes count toward your degree and that you are full-time.', kind: 'suggestion' },
+      { id: 'clubs', group: 'Day 6–7', title: 'Join one club or student group', detail: 'The fastest way to make friends in a new country.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'phone-sim',
+    title: 'Phone and SIM setup',
+    subtitle: 'Get a US number that works',
+    items: [
+      { id: 'unlock', group: 'Before you fly', title: 'Check your phone is unlocked', detail: 'A phone locked to your home carrier will not accept a US SIM. Ask your carrier to unlock it before you leave.', kind: 'suggestion' },
+      { id: 'esim', group: 'Before you fly', title: 'Check if your phone supports eSIM', detail: 'With eSIM you can set up a US plan before landing and keep your home SIM in the phone.', kind: 'suggestion' },
+      { id: 'home-otp', group: 'Before you fly', title: 'Keep your home number alive for bank codes', detail: 'Banks at home send one-time codes by SMS. Switch your home plan to the cheapest one that still receives SMS abroad.', kind: 'suggestion' },
+      { id: 'choose', group: 'After you land', title: 'Choose prepaid first', detail: 'Prepaid plans need no credit check and no Social Security number. Compare data, coverage near campus and international calling.', kind: 'suggestion', docs: ['Passport', 'US address', 'Payment card'] },
+      { id: 'activate', group: 'After you land', title: 'Activate and test calls, SMS and data', detail: 'Do it in the store or on Wi-Fi so you are not stuck without a connection.', kind: 'suggestion', steps: ['Insert the SIM or scan the eSIM code', 'Restart the phone', 'Make a call and send a text', 'Turn off Wi-Fi and load a page'] },
+      { id: 'update', group: 'After you land', title: 'Give your new number to your school and bank', detail: 'Update the student portal so emergency alerts and two-factor codes reach you.', kind: 'suggestion' },
+      { id: 'wifi-call', group: 'After you land', title: 'Use Wi-Fi calling apps to call home', detail: 'Internet calls are free on campus Wi-Fi; regular international calls are not.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'public-transport',
+    title: 'Public transportation',
+    subtitle: 'Getting around without a car',
+    items: [
+      { id: 'student-pass', title: 'Check if your student ID is a transit pass', detail: 'Many universities include free or discounted local buses in your fees. Look on your school’s transportation page.', kind: 'suggestion' },
+      { id: 'app', title: 'Install your city’s transit app and a maps app', detail: 'Live arrival times matter: buses outside big cities may run only once or twice an hour.', kind: 'suggestion' },
+      { id: 'shuttle', title: 'Learn the campus shuttle routes', detail: 'Includes late-night and grocery shuttles on many campuses.', kind: 'suggestion' },
+      { id: 'pay', title: 'Know how to pay before you board', detail: 'Some buses take exact cash only; most cities use a reloadable card or phone tap.', kind: 'suggestion' },
+      { id: 'night', title: 'Plan your way home at night', detail: 'Check the time of the last bus and whether campus offers a safe-ride service.', kind: 'suggestion' },
+      { id: 'intercity', title: 'For other cities: bus and train first', detail: 'Intercity buses and Amtrak trains are usually cheaper than flying for short trips. Book early.', kind: 'suggestion' },
+      { id: 'drive', title: 'Want to drive? Check your state’s licence rules', detail: 'Rules for foreign licences differ by state. Your state’s motor vehicle agency (DMV/RMV) site has them; expect to need your passport, I-20 and I-94.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'emergency',
+    title: 'Emergency contacts',
+    subtitle: 'Numbers to save today',
+    info: true,
+    items: [
+      { id: '911', title: '911 — police, fire, ambulance', detail: 'For any life-threatening emergency. Free from any phone. Say where you are first.', kind: 'official', sourceUrl: 'https://www.911.gov/', tel: '911' },
+      { id: '988', title: '988 — Suicide & Crisis Lifeline', detail: 'Call or text 988 any time for free, confidential support for you or a friend.', kind: 'official', sourceUrl: 'https://988lifeline.org/', tel: '988' },
+      { id: 'poison', title: '1-800-222-1222 — Poison Help', detail: 'Free, 24 hours, for swallowed chemicals, medicine mistakes and bites.', kind: 'official', sourceUrl: 'https://poisonhelp.hrsa.gov/', tel: '18002221222' },
+      { id: 'campus-police', title: 'Campus police', detail: 'The number is on your school’s public safety page and often on the back of your ID card. Add it below.', kind: 'suggestion' },
+      { id: 'iso', title: 'International student office', detail: 'For anything about your visa or status. Many offices have an after-hours emergency line. Add it below.', kind: 'suggestion' },
+      { id: 'embassy', title: 'Your country’s embassy or consulate', detail: 'For a lost passport or serious trouble. Indian citizens: the Embassy of India lists consulates and emergency numbers.', kind: 'official', sourceUrl: 'https://www.indianembassyusa.gov.in/' },
+      { id: 'family', title: 'Family and one friend nearby', detail: 'Add them below, and keep the numbers on paper in your wallet too.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'edu-email',
+    title: '.edu email perks',
+    subtitle: 'What your student email unlocks',
+    items: [
+      { id: 'secure', title: 'Set up your .edu email and turn on two-factor login', detail: 'The school sends bills, registration times and immigration notices here.', kind: 'suggestion' },
+      { id: 'forward', title: 'Check it daily (or add it to your phone’s mail app)', detail: 'Missing a school email is the most common reason students miss a deadline.', kind: 'suggestion' },
+      { id: 'github', title: 'GitHub Student Developer Pack', detail: 'Free developer tools and cloud credits for verified students.', kind: 'official', sourceUrl: 'https://education.github.com/pack' },
+      { id: 'software', title: 'Free software from your school', detail: 'Most universities give students office software, cloud storage and licensed tools. Search your school’s IT page before buying anything.', kind: 'suggestion' },
+      { id: 'library', title: 'Library access: journals, news and textbooks', detail: 'Your login opens paid databases and newspapers, and many libraries lend course textbooks.', kind: 'suggestion' },
+      { id: 'discounts', title: 'Student discounts', detail: 'Laptops, music, streaming, transit and museums often have student prices. Ask “do you have a student discount?” and show your ID or .edu email.', kind: 'suggestion' },
+      { id: 'after', title: 'Before you graduate: check when the account closes', detail: 'Move personal files and update logins that use the .edu address.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'faq',
+    title: 'International student FAQ',
+    subtitle: 'Short answers, official sources',
+    info: true,
+    items: [
+      { id: 'work', title: 'Can I work while studying?', detail: 'On campus: up to 20 hours a week while classes are in session, full-time in official breaks. Off campus needs authorization (CPT or OPT) before you start.', kind: 'official', sourceUrl: WORK_SRC },
+      { id: 'early', title: 'How early can I enter the US?', detail: 'No more than 30 days before the program start date on your I-20.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/2023/05/what-to-know-about-new-student-visa-guidance' },
+      { id: 'visa-expired', title: 'My visa stamp expired. Do I have to leave?', detail: 'No. You can stay while you maintain status and your I-20 is valid. You need a new visa only to re-enter after travelling abroad.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/students/traveling-as-an-international-student' },
+      { id: 'ssn', title: 'Do I need a Social Security number?', detail: 'Only to work. F-1 students can generally get one only with a job offer or work authorization. Banks and phone plans do not always need it.', kind: 'official', sourceUrl: 'https://www.ssa.gov/ssnumber/' },
+      { id: 'fulltime', title: 'Can I drop a class?', detail: 'Not if it takes you below full-time, unless your international office approves a Reduced Course Load first.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/students/maintaining-status' },
+      { id: 'move', title: 'I moved. Who do I tell?', detail: 'Report your new address to your school within 10 days.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/students/maintaining-status' },
+      { id: 'tax', title: 'Do I file taxes with no income?', detail: 'Yes: Form 8843 every year, even with zero income. See the Taxes checklist.', kind: 'suggestion' },
+      { id: 'after-grad', title: 'How long can I stay after graduating?', detail: '60 days to leave, transfer or change status, unless you have applied for OPT.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/students/maintaining-status' },
+      { id: 'who', title: 'Who do I ask about my own case?', detail: 'Your school’s international student office (your DSO). LandHere gives general information, not legal advice.', kind: 'suggestion' },
+    ],
+  },
+  { id: 'my-tasks', title: 'My tasks', subtitle: 'Your own to-dos', items: [] },
 ];
 
 export const CHECKLIST_BY_ID: Record<string, Checklist> = Object.fromEntries(CHECKLISTS.map((c) => [c.id, c]));
+
+/** The main path, in the order a new student meets it. Everything else is a side guide. */
+export const PATH: { stage: 'before' | 'after'; label: string; ids: string[] }[] = [
+  { stage: 'before', label: 'Before arrival', ids: ['visa-f1', 'enrollment', 'housing', 'health-insurance', 'packing', 'arrival-day'] },
+  { stage: 'after', label: 'After arrival', ids: ['first-week', 'phone-sim', 'bank-credit', 'public-transport', 'first-30-days'] },
+];
+
+/** What the student adds to a list: own tasks, and own notes per task. Saved per account and list. */
+export type TaskMeta = { due?: string; cost?: string; time?: string; docs?: string };
+export type Extra = { custom: { id: string; title: string }[]; meta: Record<string, TaskMeta> };
+export const NO_EXTRA: Extra = { custom: [], meta: {} };
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : undefined);
+
+export function sanitizeExtra(raw: unknown): Extra {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return NO_EXTRA;
+  const r = raw as { custom?: unknown; meta?: unknown };
+  const custom = Array.isArray(r.custom)
+    ? r.custom.flatMap((c) => (c && typeof c.id === 'string' && c.id.startsWith('c-') && str(c.title) ? [{ id: c.id as string, title: str(c.title)! }] : []))
+    : [];
+  const meta: Record<string, TaskMeta> = {};
+  if (r.meta && typeof r.meta === 'object' && !Array.isArray(r.meta)) {
+    for (const [k, v] of Object.entries(r.meta as Record<string, Record<string, unknown> | null>)) {
+      if (!v || typeof v !== 'object') continue;
+      const m: TaskMeta = { due: str(v.due), cost: str(v.cost), time: str(v.time), docs: str(v.docs) };
+      if (Object.values(m).some(Boolean)) meta[k] = m;
+    }
+  }
+  return { custom, meta };
+}
+
+/** The list as the student sees it: built-in items followed by their own. */
+export function withCustom(list: Checklist, extra: Extra): Checklist {
+  return extra.custom.length
+    ? { ...list, items: [...list.items, ...extra.custom.map((c) => ({ id: c.id, title: c.title, detail: '', kind: 'suggestion' as const, group: list.items.some((i) => i.group) ? 'My tasks' : undefined }))] }
+    : list;
+}
+
+export type Saved = Record<string, { done: string[]; extra: Extra }>;
+const listsOf = (ids: string[], saved: Saved) => ids.flatMap((id) => (CHECKLIST_BY_ID[id] ? [withCustom(CHECKLIST_BY_ID[id], saved[id]?.extra ?? NO_EXTRA)] : []));
+
+/** Done/total across several lists. */
+export function overall(ids: string[], saved: Saved): { done: number; total: number; pct: number } {
+  let done = 0; let total = 0;
+  for (const l of listsOf(ids, saved)) { const p = progress(l, saved[l.id]?.done ?? []); done += p.done; total += p.total; }
+  return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+/**
+ * The one task to do next: the unticked task with the earliest due date the student set (ISO dates sort as text);
+ * otherwise the first unticked task walking `ids` in order.
+ */
+export function nextTask(ids: string[], saved: Saved): { listId: string; listTitle: string; item: ChecklistItem; due?: string } | null {
+  const open = listsOf(ids, saved).flatMap((l) => l.items
+    .filter((i) => !(saved[l.id]?.done ?? []).includes(i.id))
+    .map((item) => ({ listId: l.id, listTitle: l.title, item, due: saved[l.id]?.extra.meta[item.id]?.due })));
+  const dated = open.filter((o) => o.due && /^\d{4}-\d{2}-\d{2}$/.test(o.due)).sort((a, b) => a.due!.localeCompare(b.due!));
+  return dated[0] ?? open[0] ?? null;
+}
+
+/** Plain-text progress report, for sharing with family or saving offline. */
+export function shareText(name: string, saved: Saved): string {
+  const out = [`${name || 'My'} study-abroad checklist (LandHere)`];
+  for (const stage of PATH) {
+    const o = overall(stage.ids, saved);
+    out.push('', `${stage.label.toUpperCase()}: ${o.done}/${o.total} done`);
+    for (const l of listsOf(stage.ids, saved)) {
+      const done = saved[l.id]?.done ?? [];
+      out.push('', `${l.title} (${progress(l, done).done}/${l.items.length})`);
+      for (const i of l.items) {
+        const due = saved[l.id]?.extra.meta[i.id]?.due;
+        out.push(`${done.includes(i.id) ? '[x]' : '[ ]'} ${i.title}${due ? ` (due ${due})` : ''}`);
+      }
+    }
+  }
+  return out.join('\n');
+}
 
 /** Done/total for a checklist; ignores ticked ids that aren't in the list (e.g. removed items). */
 export function progress(list: Checklist, done: string[]): { done: number; total: number; pct: number } {
