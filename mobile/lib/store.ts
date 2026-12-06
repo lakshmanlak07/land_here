@@ -4,6 +4,7 @@ import { API_URL } from './config';
 import type { TokenOut, UserOut } from './types';
 import { resetServerCache } from './queryClient';
 import { useProgressStore } from './progressStore';
+import { disableReminders } from './reminders';
 
 const TOKEN_KEY = 'auth_token';
 // Long-lived refresh token. Stored alongside the access token so a cold start
@@ -94,6 +95,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // sign-out (manual, auto after a dead refresh, or account deletion) so they
     // can't leak into the next account that signs in on this device.
     useProgressStore.getState().clear();
+    // Scheduled reminders carry the student's own task titles and outlive the
+    // session. Cancel them and turn reminders off so the next account on this
+    // device never receives them.
+    disableReminders().catch(() => {});
     set({ token: null, refreshToken: null, user: null, onboarded: false });
     SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
     SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY).catch(() => {});
