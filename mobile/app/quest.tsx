@@ -3,6 +3,9 @@ import { View, Text, Pressable, ScrollView, StyleSheet, Share, Switch } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { Mascot, type Mood } from '../components/Mascot';
@@ -10,7 +13,7 @@ import { Chips, In, useSaved } from '../components/ToolUI';
 import { useAuthStore } from '../lib/store';
 import { loadSaved, useGameStore } from '../lib/gameStore';
 import { BADGES, dayOf, daysUntil, earned, GOALS, level, streak } from '../lib/gamify';
-import { CHECKLISTS, CHECKLIST_BY_ID, nextTask, overall, PATH, progress, shareText, withCustom, NO_EXTRA, type Saved } from '../lib/checklists';
+import { checklistHtml, costLeft, CHECKLISTS, CHECKLIST_BY_ID, nextTask, overall, PATH, progress, shareText, withCustom, NO_EXTRA, type Saved } from '../lib/checklists';
 import { disableReminders, enableReminders, remindersOn } from '../lib/reminders';
 import { getCountryName } from '../constants/countries';
 
@@ -34,6 +37,7 @@ export default function QuestScreen() {
   const setGoal = useGameStore((s) => s.setGoal);
   const [saved, setSaved] = useState<Saved>({});
   const [arrival, setArrival] = useSaved<string>('arrival-date', '');
+  const [campus, setCampus] = useState('');
   const [reminders, setReminders] = useState(false);
   const [note, setNote] = useState('');
 
@@ -41,6 +45,8 @@ export default function QuestScreen() {
   useFocusEffect(useCallback(() => {
     let alive = true;
     loadSaved(userId).then((sv) => { if (alive) setSaved(sv); });
+    // Typed on the My university screen; re-read on focus so the heading is current after coming back.
+    AsyncStorage.getItem(`campus:name:${userId}`).then((raw) => { if (!alive) return; try { const v = raw ? JSON.parse(raw) : ''; setCampus(typeof v === 'string' ? v : ''); } catch { setCampus(''); } }).catch(() => {});
     return () => { alive = false; };
   }, [userId]));
   useEffect(() => { remindersOn().then(setReminders); }, []);
@@ -66,6 +72,17 @@ export default function QuestScreen() {
   const open = (id: string) => router.push(`/checklist/${id}` as Href);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const share = () => { Share.share({ message: shareText(firstName, saved) }).catch(() => {}); };
+  const cost = costLeft(order, saved);
+  const destName = user?.destination_country_code ? getCountryName(user.destination_country_code) : '';
+  const heading = [destName && `To ${destName}`, campus.trim()].filter(Boolean).join(' · ');
+  const download = async () => {
+    setNote('');
+    try {
+      const { uri } = await Print.printToFileAsync({ html: checklistHtml(firstName, saved) });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Save your checklist' });
+      else setNote('Saving files is not available on this device. Use Share with family instead.');
+    } catch { setNote('Could not create the PDF. Use Share with family instead.'); }
+  };
   const toggleReminders = async (on: boolean) => {
     setNote('');
     try {
@@ -122,6 +139,7 @@ export default function QuestScreen() {
         <Pressable onPress={share} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share my checklist"><Ionicons name="share-outline" size={22} color={colors.textPrimary} /></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 14 }} keyboardShouldPersistTaps="handled">
+        {heading ? <Text style={[s.section, { color: colors.textPrimary, marginTop: 0 }]}>{heading}</Text> : null}
         <View style={s.row}>
           <Mascot size={92} mood={mood} />
           <View style={[s.speech, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -164,6 +182,8 @@ export default function QuestScreen() {
         </Card>
 
         <Text style={{ color: colors.textSecondary }}>Overall: {all.done} of {all.total} tasks ({all.pct}%)</Text>
+        {cost.tasks ? <Text style={{ color: colors.textSecondary }}>Your cost estimates still to pay: {cost.total.toLocaleString('en-US')} across {cost.tasks} task{cost.tasks === 1 ? '' : 's'} (your own numbers, in the currency you typed).</Text> : null}
+        {row('business-outline', campus.trim() || 'My university and city', campus.trim() ? 'International office, housing, health, local places' : 'Add your university for its resources and local places', () => router.push('/my-campus' as Href))}
         {(landed ? [PATH[1], PATH[0]] : PATH).map((stage) => {
           const o = overall(stage.ids, saved);
           return (
@@ -204,7 +224,8 @@ export default function QuestScreen() {
           </View>
           {note ? <Text style={{ color: colors.danger, marginTop: 8 }}>{note}</Text> : null}
         </Card>
-        {row('people-outline', 'Share with family', 'Send your progress as text; also a copy you can read offline', share)}
+        {row('people-outline', 'Share with family', 'Send your progress as a text message', share)}
+        {row('download-outline', 'Download as PDF', 'Every task, document list and your notes, to keep offline or print', download)}
 
         <Text style={[s.section, { color: colors.textPrimary }]}>Guides and tools</Text>
         {row('wallet-outline', 'Budget planner', 'Income, costs and how long your money lasts', () => router.push('/student-tools' as Href))}

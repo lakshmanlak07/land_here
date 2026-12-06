@@ -1,7 +1,8 @@
 /** node --experimental-strip-types lib/checklists.check.ts */
 import assert from 'node:assert/strict';
-import { CHECKLISTS, CHECKLIST_BY_ID, grouped, nextTask, NO_EXTRA, overall, PATH, progress, sanitizeExtra, shareText, withCustom, type Saved } from './checklists.ts';
+import { checklistHtml, costLeft, CHECKLISTS, CHECKLIST_BY_ID, grouped, nextTask, NO_EXTRA, overall, PATH, progress, sanitizeExtra, shareText, withCustom, type Saved } from './checklists.ts';
 import { practiceOrder, QUESTIONS } from './visaPractice.ts';
+import { localLinks, NATIONAL, siteHost, universityLinks } from './resources.ts';
 
 let failures = 0;
 const check = (n: string, f: () => void) => { try { f(); console.log(`  ok  ${n}`); } catch (e) { failures++; console.error(`FAIL  ${n}\n      ${(e as Error).message.split('\n')[0]}`); } };
@@ -53,6 +54,32 @@ check('share text marks done tasks and due dates', () => {
   assert.match(t, /^Asha study-abroad checklist/);
   assert.ok(t.includes('[x] Laptop and charger'));
   assert.ok(t.includes('[ ] US plug adapter (Type A/B) (due 2026-12-10)'));
+});
+check('every task on the main path has a step-by-step guide', () => {
+  for (const st of PATH) for (const id of st.ids) for (const i of CHECKLIST_BY_ID[id].items) assert.ok(i.steps?.length, `${id}/${i.id} has no steps`);
+});
+check('cost left sums the student estimates of open tasks only', () => {
+  const saved: Saved = { packing: { done: ['laptop'], extra: { custom: [], meta: { laptop: { cost: '$900' }, adapter: { cost: 'about 1,200.50 rupees' }, winter: { cost: 'cheap' }, formal: { cost: '$40' } } } } };
+  assert.deepEqual(costLeft(['packing'], saved), { total: 1240.5, tasks: 2 });
+  assert.deepEqual(costLeft(['packing'], {}), { total: 0, tasks: 0 });
+});
+check('PDF page escapes what the student typed', () => {
+  const html = checklistHtml('<b>A&B</b>', { packing: { done: ['laptop'], extra: { custom: [{ id: 'c-1', title: '<script>x</script>' }], meta: { adapter: { docs: '"quoted"' } } } } });
+  assert.ok(!html.includes('<script>') && !html.includes('<b>A&B'));
+  assert.ok(html.includes('&#60;script&#62;') && html.includes('&#34;quoted&#34;'));
+  assert.ok(html.includes('&#9745; <b>Laptop and charger</b>'));
+});
+check('resource links: site-limited when a valid website is given, never built from junk', () => {
+  assert.equal(siteHost('https://www.UMass.edu/housing?x=1'), 'umass.edu');
+  assert.equal(siteHost('umass.edu'), 'umass.edu');
+  for (const bad of ['', 'umass', 'my uni.edu', 'javascript:alert(1)', 'a..b.edu', '-x.edu']) assert.equal(siteHost(bad), null, bad);
+  assert.deepEqual(universityLinks('', ''), []);
+  const bySite = universityLinks('UMass', 'umass.edu');
+  assert.ok(bySite.length > 10 && bySite.every((l) => l.url.startsWith('https://duckduckgo.com/?q=site%3Aumass.edu%20')));
+  assert.ok(universityLinks('A "B" & C', 'not a site')[0].url.includes(encodeURIComponent('"A B & C" ')));
+  assert.deepEqual(localLinks('  '), []);
+  assert.ok(localLinks('Amherst MA').every((l) => l.url.startsWith('https://www.google.com/maps/search/?api=1&query=') && l.url.endsWith('near%20Amherst%20MA')));
+  assert.ok(NATIONAL.every((l) => l.url.startsWith('https://')));
 });
 check('practice order is a deterministic permutation', () => {
   const a = practiceOrder(42); const b = practiceOrder(42); const c = practiceOrder(7);

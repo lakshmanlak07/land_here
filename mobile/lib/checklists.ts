@@ -373,7 +373,7 @@ export const CHECKLISTS: Checklist[] = [
       { id: 'pay', title: 'Know how to pay before you board', detail: 'Some buses take exact cash only; most cities use a reloadable card or phone tap.', kind: 'suggestion' },
       { id: 'night', title: 'Plan your way home at night', detail: 'Check the time of the last bus and whether campus offers a safe-ride service.', kind: 'suggestion' },
       { id: 'intercity', title: 'For other cities: bus and train first', detail: 'Intercity buses and Amtrak trains are usually cheaper than flying for short trips. Book early.', kind: 'suggestion' },
-      { id: 'drive', title: 'Want to drive? Check your state’s licence rules', detail: 'Rules for foreign licences differ by state. Your state’s motor vehicle agency (DMV/RMV) site has them; expect to need your passport, I-20 and I-94.', kind: 'suggestion' },
+      { id: 'drive', title: 'Want to drive? Check your state’s licence rules', detail: 'Rules for foreign licences differ by state. Your state’s motor vehicle agency (DMV/RMV) site has them; expect to need your passport, I-20 and I-94.', kind: 'suggestion', sourceUrl: 'https://www.usa.gov/state-motor-vehicle-services' },
     ],
   },
   {
@@ -424,6 +424,120 @@ export const CHECKLISTS: Checklist[] = [
   },
   { id: 'my-tasks', title: 'My tasks', subtitle: 'Your own to-dos', items: [] },
 ];
+
+/**
+ * Step-by-step guides and document lists for the tasks on the main path, keyed list → task.
+ * These are practical how-to steps (suggestions), not rules: the rule and its source stay on the task itself.
+ * Merged into CHECKLISTS below; lib/checklists.check.ts fails if a path task has no steps.
+ */
+type Guide = { steps: string[]; docs?: string[] };
+const PASS_DOCS = ['Passport', 'F-1 visa', 'I-20'];
+const GUIDES: Record<string, Record<string, Guide>> = {
+  'visa-f1': {
+    i20: { steps: ['Open the I-20 your school sent', 'Compare every line with your passport', 'Email your school about any error', 'Sign and date the student line on page 1'] },
+    appointment: { steps: ['Open the State Department student visa page', 'Follow its link to your embassy or consulate', 'Pay the visa fee the way that site says', 'Book the earliest interview that leaves time before your start date'] },
+    documents: { steps: ['Print the DS-160 confirmation and fee receipts', 'Put originals in one folder in the order listed', 'Add copies of everything behind the originals', 'Check your passport is valid well past your program start'] },
+    practice: { steps: ['Open Interview practice in LandHere', 'Answer each question out loud in under 30 seconds', 'Practise with a friend the day before'] },
+    after: { steps: ['Open the passport to the visa page', 'Check name, date of birth, visa class and dates', 'Report any error to the embassy before you travel', 'Scan the visa page and keep it with your I-20 scan'], docs: ['Passport with visa'] },
+  },
+  enrollment: {
+    accept: { steps: ['Log in to your admission portal', 'Accept the offer', 'Pay the deposit and save the receipt'], docs: ['Admission letter', 'Payment card'] },
+    portal: { steps: ['Follow the activation link from admissions', 'Set a strong password and two-factor login', 'Add the email account to your phone'], docs: ['Student ID number'] },
+    'i20-request': { steps: ['Find the I-20 request form on your international office page', 'Upload your passport copy and proof of funds', 'Submit and note the processing time', 'Check your school email for the I-20'] },
+    transcripts: { steps: ['Ask your current school for official final transcripts', 'Send them the way your new school requires (sealed or electronic)', 'Ask the testing agency to send score reports', 'Confirm in the portal that they arrived'] },
+    orientation: { steps: ['Find the orientation dates on the international office page', 'Register in the portal', 'Book travel so you arrive before it starts'] },
+    checkin: { steps: ['Download your I-94 after you land', 'Complete the check-in form or visit the office', 'Give your US address and phone number', 'Ask how you will know your record is active'] },
+    register: { steps: ['Clear any holds on your account', 'Meet or email your advisor about first-term classes', 'Register at your enrollment time', 'Check the total is full-time'] },
+    bill: { steps: ['Open your student account in the portal', 'Check the amount and the due date', 'Pay, or enrol in the payment plan before the due date', 'Save the confirmation'] },
+  },
+  housing: {
+    'on-off': { steps: ['Read your school’s housing page for first-year and graduate options', 'Compare cost, distance and what is included', 'Ask current students which they chose and why'] },
+    apply: { steps: ['Open the housing application in your portal', 'Rank your room choices', 'Pay any housing deposit and save the receipt', 'Watch your school email for the assignment'] },
+    scam: { steps: ['Search the address and the landlord’s name online', 'Ask for a live video tour or a friend’s visit', 'Read the lease before paying anything', 'Pay only by a method you can trace'] },
+    temp: { steps: ['Check your move-in date against your flight', 'Ask the international office about early arrival', 'If needed, book a few nights near campus'] },
+    address: { steps: ['Copy the full address with ZIP code from your housing assignment or lease', 'Save it in your phone and on paper in your carry-on'] },
+    movein: { steps: ['Read the move-in email from housing', 'Note the date, time slot and check-in place', 'List what is provided and what you must buy'] },
+  },
+  'health-insurance': {
+    'school-plan': { steps: ['Open your school’s student health insurance page', 'Read what the plan covers and when cover starts', 'Check whether you are enrolled automatically'] },
+    waiver: { steps: ['Compare your other plan with the school’s minimum requirements', 'Submit the waiver form before the school’s date', 'Keep the approval email'] },
+    immunization: { steps: ['Download the school’s health form', 'Take it to your doctor with your vaccine record', 'Upload the signed form to the health portal', 'Check the portal shows it as received'] },
+    terms: { steps: ['Find these four numbers in your plan summary', 'Write them in the notes field of this task', 'Try the Doctor bill tool with them'] },
+    card: { steps: ['Download the card from the insurer’s site or app', 'Save a photo in your phone', 'Write the member ID in your notes'] },
+    meds: { steps: ['Ask your doctor for a prescription letter in English', 'Pack enough medicine for the first months in your carry-on', 'Keep everything in original packaging'], docs: ['Prescription letter', 'Medicines in original packaging'] },
+  },
+  packing: {
+    passport: { steps: ['Check the expiry date', 'Check the visa stamp is inside', 'Put it in the bag that stays with you'] },
+    i20: { steps: ['Check page 1 is signed by you', 'Put it with your passport, not in checked luggage'] },
+    'sevis-receipt': { steps: ['Print each document', 'Put them in one folder with your passport', 'Save scans on your phone'], docs: ['SEVIS fee receipt', 'Admission letter', 'Financial documents'] },
+    meds: { steps: ['Get a prescription letter in English', 'Keep medicines in original boxes', 'Pack them in your carry-on'] },
+    adapter: { steps: ['Read the input voltage printed on each charger', 'Buy a Type A/B plug adapter', 'Pack one in your carry-on for the airport'] },
+    laptop: { steps: ['Back up your files before you fly', 'Pack laptop and charger in your carry-on'] },
+    winter: { steps: ['Check the winter temperatures where you will study', 'Pack layers you already own', 'Plan to buy the heavy coat and boots after you arrive'] },
+    formal: { steps: ['Pick one outfit you would wear to an interview', 'Pack it so it does not crease'] },
+    cash: { steps: ['Get a small amount of US dollars before you fly', 'Tell your home bank you are travelling', 'Keep cash and cards in separate places'] },
+    food: { steps: ['Read the customs page for what is allowed', 'Leave fresh fruit, vegetables and meat at home', 'List the food you pack so you can declare it'] },
+  },
+  'arrival-day': {
+    window: { steps: ['Find the program start date on your I-20', 'Count back 30 days: that is the earliest you can land', 'Book a flight that lands inside that window'], docs: PASS_DOCS },
+    pickup: { steps: ['Check the international office page for airport pickup', 'Book it if offered', 'Save the bus or train route as a backup, offline'] },
+    cbp: { steps: ['Fill in any arrival form on the plane', 'Join the visitors line', 'Hand over passport and I-20 when asked', 'Answer questions briefly and truthfully'], docs: [...PASS_DOCS, 'Admission letter', 'Financial documents'] },
+    cash: { steps: ['Add up all cash and travellers cheques your family is carrying', 'If the total is over the limit, tell the officer and fill in the form'] },
+    food: { steps: ['Tick “yes” for food on the customs form if you carry any', 'Show the list of what you packed if asked'] },
+    connect: { steps: ['Join the airport Wi-Fi', 'Message your family', 'Tell your school or pickup that you landed'] },
+    'i94-check': { steps: ['Open the official I-94 site', 'Choose “Get most recent I-94”', 'Enter your passport details', 'Check class F-1 and “D/S”, then save the PDF'], docs: ['Passport'] },
+  },
+  'first-week': {
+    checkin: { steps: ['Find the check-in instructions in your school email', 'Bring your documents to the office or upload them', 'Ask when your record will be active'] },
+    id: { steps: ['Find the ID card office and its hours', 'Bring a photo ID', 'Ask what the card works for (bus, library, gym)'], docs: ['Passport', 'Student ID number'] },
+    sim: { steps: ['Open the Phone and SIM checklist', 'Pick a prepaid plan', 'Activate and test it'] },
+    wifi: { steps: ['Connect to the campus network with your school login', 'Install the two-factor app your school uses', 'Save the backup codes somewhere safe'] },
+    orientation: { steps: ['Check the schedule and room', 'Bring your documents and a pen', 'Write down the name of your international student advisor'] },
+    tour: { steps: ['Open your class schedule', 'Walk to each building at the time of day you will go', 'Note how long each walk takes'] },
+    bank: { steps: ['Open the Banking checklist', 'Pick a bank near campus', 'Bring your documents'] },
+    basics: { steps: ['List what your room is missing', 'Ask about a store shuttle', 'Buy the essentials first, the rest later'] },
+    advisor: { steps: ['Book a slot by email or in the portal', 'Bring your course list and questions', 'Confirm you are registered full-time'] },
+    clubs: { steps: ['Go to the student activities fair or site', 'Pick one group that fits your interests', 'Go to its first meeting'] },
+  },
+  'phone-sim': {
+    unlock: { steps: ['Call your carrier or use its app to request an unlock', 'Confirm the phone shows as unlocked', 'Test with a friend’s SIM from another carrier if you can'] },
+    esim: { steps: ['Open your phone settings and look for “Add eSIM”', 'If it is there, you can buy a US plan before you land'] },
+    'home-otp': { steps: ['Ask your home carrier for its cheapest plan with international roaming SMS', 'Switch to it before you fly', 'Test that you still receive a bank code'] },
+    choose: { steps: ['Ask students which network works on campus', 'Compare two or three prepaid plans', 'Buy in store or online'] },
+    update: { steps: ['Update your number in the student portal', 'Update it with your bank', 'Send it to your family'] },
+    'wifi-call': { steps: ['Install the calling app your family already uses', 'Test a call on campus Wi-Fi'] },
+  },
+  'bank-credit': {
+    account: { steps: ['Ask the international office which banks know F-1 students', 'Book or walk in to a branch near campus', 'Open a checking account and set up online banking', 'Order a debit card'], docs: [...PASS_DOCS, 'Proof of US address', 'Proof of enrollment'] },
+    card: { steps: ['Ask your bank about a student or secured card', 'Start with a low limit', 'Use it for one small regular purchase'], docs: ['Passport', 'Proof of address', 'SSN if you have one'] },
+    util: { steps: ['Find your credit limit in the banking app', 'Keep your balance under about a third of it', 'Check your number in the Credit use tool'] },
+    autopay: { steps: ['Open the card’s payment settings', 'Turn on automatic payment of the full statement balance', 'Check the first payment went through'] },
+    transfers: { steps: ['Get a quote from two or three transfer services for the same amount', 'Compare the amount that arrives, not only the fee', 'Send a small test transfer first'] },
+    scams: { steps: ['Hang up', 'Do not pay or share personal details', 'Tell your international office about the call'] },
+  },
+  'public-transport': {
+    'student-pass': { steps: ['Search your school’s transportation page for “bus pass”', 'Activate the pass if a step is needed', 'Carry your student ID when you ride'] },
+    app: { steps: ['Find the local transit agency’s name on your school’s transportation page', 'Install its app', 'Save the stops nearest home and campus'] },
+    shuttle: { steps: ['Download the shuttle map', 'Note the first and last trip of the day', 'Ride one loop in your first week'] },
+    pay: { steps: ['Check the agency’s fares page for how to pay', 'Get the card or app set up before your first ride'] },
+    night: { steps: ['Look up the last bus from campus to your home', 'Save the campus safe-ride number in your phone'] },
+    intercity: { steps: ['Compare bus and train times for the trip', 'Book ahead for holiday weekends', 'Check how to get from the station to your address'] },
+    drive: { steps: ['Open your state’s motor vehicle agency site', 'Read the rules for foreign licences and international students', 'Ask your international office before you book a test'], docs: [...PASS_DOCS, 'I-94 record', 'Proof of address'] },
+  },
+  'first-30-days': {
+    i94: { steps: ['Open the official I-94 site', 'Choose “Get most recent I-94”', 'Check every field', 'Save the PDF with your other scans'], docs: ['Passport'] },
+    checkin: { steps: ['Follow your school’s check-in instructions', 'Submit your documents', 'Confirm your record is active'], docs: [...PASS_DOCS, 'I-94 record'] },
+    address: { steps: ['Open the address section of your student portal', 'Enter your US address', 'Update it again within 10 days of any move'] },
+    docs: { steps: ['Scan passport, visa, I-20 and I-94', 'Store the scans somewhere secure that you can reach from any device', 'Keep the originals in one safe place at home'] },
+    insurance: { steps: ['Check your student account shows the plan or the waiver', 'Download your insurance card', 'Find the nearest urgent care that takes it'] },
+    sim: { steps: ['Open the Phone and SIM checklist and follow it'] },
+    bank: { steps: ['Open the Banking checklist and follow it'], docs: [...PASS_DOCS, 'Proof of address'] },
+    'campus-id': { steps: ['Visit the ID card office', 'Ask what the card includes'], docs: ['Passport', 'Student ID number'] },
+    'work-rules': { steps: ['Read the CPT & OPT checklist', 'Ask your international office before accepting any job'] },
+    ssn: { steps: ['Skip this until you have a job offer', 'Then open the SSN checklist'] },
+  },
+};
+for (const c of CHECKLISTS) for (const i of c.items) { const g = GUIDES[c.id]?.[i.id]; if (g) { i.steps ??= g.steps; i.docs ??= g.docs; } }
 
 export const CHECKLIST_BY_ID: Record<string, Checklist> = Object.fromEntries(CHECKLISTS.map((c) => [c.id, c]));
 
@@ -520,4 +634,34 @@ export function grouped(list: Checklist): { group: string; items: ChecklistItem[
     bucket.items.push(i);
   }
   return out;
+}
+
+/** Sum of the student's own cost estimates (first number in each, e.g. "$350" or "about 1,200"), over tasks not yet done. */
+export function costLeft(ids: string[], saved: Saved): { total: number; tasks: number } {
+  let total = 0; let tasks = 0;
+  for (const l of listsOf(ids, saved)) {
+    for (const i of l.items) {
+      if ((saved[l.id]?.done ?? []).includes(i.id)) continue;
+      const m = /\d[\d,]*(\.\d+)?/.exec(saved[l.id]?.extra.meta[i.id]?.cost ?? '');
+      if (m) { total += Number(m[0].replace(/,/g, '')); tasks += 1; }
+    }
+  }
+  return { total: Math.round(total * 100) / 100, tasks };
+}
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The whole path as a printable HTML page (for the PDF download). Everything the student typed is escaped. */
+export function checklistHtml(name: string, saved: Saved): string {
+  const body = PATH.map((stage) => `<h2>${esc(stage.label)}</h2>` + listsOf(stage.ids, saved).map((l) => {
+    const done = saved[l.id]?.done ?? [];
+    const rows = l.items.map((i) => {
+      const m = saved[l.id]?.extra.meta[i.id] ?? {};
+      const notes = [m.due && `Due ${m.due}`, m.cost && `Cost ${m.cost}`, m.time && `Time ${m.time}`, m.docs].filter(Boolean).join(' · ');
+      const docs = i.docs?.length ? `<div class="s">Documents: ${esc(i.docs.join(', '))}</div>` : '';
+      return `<li>${done.includes(i.id) ? '&#9745;' : '&#9744;'} <b>${esc(i.title)}</b>${i.detail ? `<div class="s">${esc(i.detail)}</div>` : ''}${docs}${notes ? `<div class="n">${esc(notes)}</div>` : ''}${i.sourceUrl ? `<div class="s">${esc(i.sourceUrl)}</div>` : ''}</li>`;
+    }).join('');
+    return `<h3>${esc(l.title)} (${progress(l, done).done}/${l.items.length})</h3><ul>${rows}</ul>`;
+  }).join('')).join('');
+  return `<html><head><meta charset="utf-8"><style>body{font-family:sans-serif;font-size:12px;margin:24px}h1{font-size:20px}h2{font-size:16px;margin-top:20px}h3{font-size:13px;margin-bottom:4px}ul{list-style:none;padding:0;margin:0}li{margin:6px 0}.s{color:#555;font-size:11px}.n{color:#A4133C;font-size:11px}</style></head><body><h1>${esc(name || 'My')} study-abroad checklist</h1><div class="s">Made with LandHere. General information, not legal advice.</div>${body}</body></html>`;
 }
