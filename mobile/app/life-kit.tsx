@@ -8,7 +8,7 @@ import { Chips, Hint, In, Out, useSaved, type Colors } from '../components/ToolU
 import { LIFE_GROUPS, LIFE_KIT, runLife, type LifeGroup, type LifeTool } from '../lib/lifeKit';
 
 /**
- * Life kit: 50 tools from one typed registry (lib/lifeKit.ts, checked by lib/lifeKit.check.ts).
+ * Life kit: every tool from one typed registry (lib/lifeKit.ts, checked by lib/lifeKit.check.ts).
  * This screen renders any tool generically; each tool's inputs are saved per account on this device.
  */
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -17,7 +17,7 @@ export default function LifeKitScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [group, setGroup] = useSaved<LifeGroup>('lifekit:group', 'Money', LIFE_GROUPS);
+  const [group, setGroup] = useSaved<LifeGroup>('lifekit:group', 'Status', LIFE_GROUPS);
   const tools = LIFE_KIT.filter((t) => t.group === group);
   const [id, setId] = useSaved<string>('lifekit:tool', tools[0].id, LIFE_KIT.map((t) => t.id));
   const tool = tools.find((t) => t.id === id) ?? tools[0];
@@ -31,7 +31,7 @@ export default function LifeKitScreen() {
         <View style={{ width: 22 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: colors.textSecondary }}>50 quick tools for money, study, everyday life and travel. Works offline.</Text>
+        <Text style={{ color: colors.textSecondary }}>{LIFE_KIT.length} quick tools for status, money, study, everyday life, travel, safety and career. Works offline.</Text>
         <Chips colors={colors} opts={LIFE_GROUPS.map((g) => [g, g] as const)} value={group} onChange={(g) => { setGroup(g); setId(LIFE_KIT.find((t) => t.group === g)!.id); }} />
         <Chips colors={colors} opts={tools.map((t) => [t.id, t.title] as const)} value={tool.id} onChange={setId} />
         <ToolForm key={tool.id} tool={tool} colors={colors} />

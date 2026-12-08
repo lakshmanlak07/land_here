@@ -7,6 +7,12 @@ export const STAGES: { value: ScholarshipStage; label: string }[] = [
   { value: 'won', label: 'Won' }, { value: 'rejected', label: 'Not this time' },
 ];
 
+/** The same tracker doubles as a job-application tracker: same stages, job wording. */
+export const JOB_STAGES: { value: ScholarshipStage; label: string }[] = [
+  { value: 'researching', label: 'Saved' }, { value: 'drafting', label: 'Applying' }, { value: 'submitted', label: 'Applied' },
+  { value: 'won', label: 'Offer' }, { value: 'rejected', label: 'Not this time' },
+];
+
 const DAY = 86_400_000;
 const parse = (s: string) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const d = new Date(`${s}T00:00:00Z`); return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : d; };
 

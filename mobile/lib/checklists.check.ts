@@ -14,6 +14,11 @@ check('ids are unique and official items carry an https source', () => {
     for (const i of c.items) if (i.kind === 'official') assert.match(i.sourceUrl ?? '', /^https:\/\//, `${c.id}/${i.id} lacks a source`);
   }
 });
+check('added side lists are merged in; screens that link to a list by id find it', () => {
+  for (const id of ['policy-updates', 'h1b-capgap', 'scam-scripts', 'lease-check', 'credit-start', 'driving-id', 'wellbeing']) assert.ok(CHECKLIST_BY_ID[id]?.items.length, id);
+  assert.equal(CHECKLISTS.at(-1)!.id, 'my-tasks');
+  for (const c of CHECKLISTS) for (const i of c.items) if (i.tel) assert.match(i.tel, /^[0-9]{3,11}$/, c.id + '/' + i.id);
+});
 check('progress ignores unknown and duplicate ticks', () => {
   const c = CHECKLIST_BY_ID['first-30-days'];
   assert.deepEqual(progress(c, []), { done: 0, total: c.items.length, pct: 0 });

@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { useSavedState } from '../lib/useSavedState';
 import { isValidDate } from '../lib/docExpiry';
-import { safeUrl, sortScholarships, STAGES, type ScholarshipStage, type TrackedScholarship } from '../lib/scholarshipTracker';
+import { JOB_STAGES, safeUrl, sortScholarships, STAGES, type ScholarshipStage, type TrackedScholarship } from '../lib/scholarshipTracker';
 
 const valid = (raw: unknown): TrackedScholarship[] =>
   Array.isArray(raw) ? raw.filter((d): d is TrackedScholarship => !!d && typeof d === 'object' && typeof (d as TrackedScholarship).id === 'string' && typeof (d as TrackedScholarship).name === 'string') : [];
@@ -17,7 +17,9 @@ export default function ScholarshipTrackerScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [items, setItems] = useSavedState<TrackedScholarship[]>('scholarships', [], valid);
+  // ?kind=jobs turns this screen into the job-application tracker (own saved list, job wording).
+  const jobs = useLocalSearchParams<{ kind?: string }>().kind === 'jobs';
+  const [items, setItems] = useSavedState<TrackedScholarship[]>(jobs ? 'jobs' : 'scholarships', [], valid);
   const [name, setName] = useState(''); const [deadline, setDeadline] = useState(''); const [url, setUrl] = useState('');
   const [err, setErr] = useState<string | null>(null);
 
@@ -39,16 +41,16 @@ export default function ScholarshipTrackerScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={[st.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back"><Ionicons name="chevron-back" size={22} color={colors.textPrimary} /></Pressable>
-        <Text style={[st.title, { color: colors.textPrimary }]}>My scholarships</Text>
+        <Text style={[st.title, { color: colors.textPrimary }]}>{jobs ? 'My job applications' : 'My scholarships'}</Text>
         <View style={{ width: 22 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: colors.textSecondary }}>Track the scholarships you're applying for, nearest deadline first.</Text>
-        {input(name, setName, 'Scholarship name', 'Scholarship name')}
+        <Text style={{ color: colors.textSecondary }}>{jobs ? 'Track the jobs and internships you’re applying for, nearest deadline first. Check your work authorization before you accept an offer.' : 'Track the scholarships you’re applying for, nearest deadline first.'}</Text>
+        {input(name, setName, jobs ? 'Employer and role' : 'Scholarship name', jobs ? 'Employer and role' : 'Scholarship name')}
         {input(deadline, (v) => setDeadline(v.trim()), 'Deadline YYYY-MM-DD', 'Deadline')}
         {input(url, setUrl, 'Link (optional, https://...)', 'Link')}
         {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
-        <Pressable onPress={add} style={[st.btn, { backgroundColor: colors.primary }]} accessibilityRole="button"><Text style={st.btnText}>Add scholarship</Text></Pressable>
+        <Pressable onPress={add} style={[st.btn, { backgroundColor: colors.primary }]} accessibilityRole="button"><Text style={st.btnText}>{jobs ? 'Add application' : 'Add scholarship'}</Text></Pressable>
         {sortScholarships(items, today()).map(({ item, daysLeft, open, overdue }) => (
           <Card key={item.id}>
             <View style={st.rowBetween}>
@@ -59,7 +61,7 @@ export default function ScholarshipTrackerScreen() {
               {item.deadline}{open && daysLeft !== null ? ` · ${daysLeft < 0 ? `${-daysLeft} days overdue` : `${daysLeft} days left`}` : ''}
             </Text>
             <View style={st.chips}>
-              {STAGES.map((s) => (
+              {(jobs ? JOB_STAGES : STAGES).map((s) => (
                 <Pressable key={s.value} onPress={() => setStage(item.id, s.value)} accessibilityRole="button" accessibilityState={{ selected: item.stage === s.value }}
                   style={[st.chip, { borderColor: item.stage === s.value ? colors.primary : colors.border }]}>
                   <Text style={{ color: item.stage === s.value ? colors.primary : colors.textSecondary, fontSize: 12 }}>{s.label}</Text>

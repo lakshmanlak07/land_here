@@ -1,10 +1,10 @@
 /**
- * Life kit: 50 offline tools for money, study, daily life and travel, in one typed registry.
+ * Life kit: offline tools for status, money, study, daily life, travel, safety and career, in one typed registry.
  * Pure; checked by lib/lifeKit.check.ts (written first, ECC TDD). app/life-kit.tsx renders any tool generically.
  */
 import { parseDate } from './deadlines.ts';
 
-export type LifeGroup = 'Money' | 'Study' | 'Life' | 'Travel';
+export type LifeGroup = 'Status' | 'Money' | 'Study' | 'Life' | 'Travel' | 'Safety' | 'Career';
 export type LifeField = { key: string; label: string; kind: 'num' | 'text' | 'choice' | 'date'; options?: [string, string][]; default?: string };
 export type LifeOut = { big: string; lines: string[]; value: number; tone?: 'good' | 'warn' | 'bad' };
 export type LifeTool = { id: string; group: LifeGroup; title: string; fields: LifeField[]; note?: string; source?: string; run: (v: Record<string, string>, ctx: { today: string }) => LifeOut | null };
@@ -156,8 +156,95 @@ const TRAVEL: LifeTool[] = [
     run: (v) => { const t = n(v.total), d = n(v.days); if (!pos(t, d)) return null; const p = r2(t / d); return out(p, `${$(p)} a day`); } },
 ];
 
-export const LIFE_KIT: LifeTool[] = [...MONEY, ...STUDY, ...LIFE, ...TRAVEL];
-export const LIFE_GROUPS: LifeGroup[] = ['Money', 'Study', 'Life', 'Travel'];
+// ---- Added tools: status dates, money abroad, safety, career. Same registry, same checks. ----
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const plus = (d: Date, k: number) => new Date(d.getTime() + k * DAY);
+/** Calendar months later, clamped to the month's last day (Jan 31 + 1 month = Feb 28). */
+const plusMonths = (d: Date, m: number) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, 1)); x.setUTCDate(Math.min(d.getUTCDate(), new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate())); return x; };
+const yn = (key: string, label: string, def = 'no'): LifeField => ({ key, label, kind: 'choice', options: YN, default: def });
+const flagged = (v: Record<string, string>, rules: [string, string, string][]) => rules.filter(([k, bad]) => v[k] === bad).map(([, , msg]) => msg);
+const plain = (x: number) => Math.round(x).toLocaleString('en-US');
+const STATUS_SRC = 'https://studyinthestates.dhs.gov/students/maintaining-status';
+const OPT_USCIS = 'https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/optional-practical-training-opt-for-f-1-students';
+const ASK_DSO = 'General information, not legal advice. Your international office (DSO) decides your case.';
+
+const STATUS: LifeTool[] = [
+  { id: 'i20End', group: 'Status', title: 'I-20 end date', fields: [date('end', 'Program end date on your I-20')], source: STATUS_SRC,
+    run: (v, { today }) => { const t = parseDate(today), e = parseDate(v.end ?? ''); if (!t || !e) return null; const d = days(t, e); return out(d, d < 0 ? 'Past your I-20 end date' : `${d} days left`, [d < 0 ? 'Talk to your international office today.' : 'Need more time? Ask your DSO for an extension before this date, not after.'], d < 0 ? 'bad' : d < 60 ? 'warn' : 'good'); } },
+  { id: 'optWindow', group: 'Status', title: 'OPT filing window', fields: [date('end', 'Program end date')], source: OPT_USCIS,
+    note: 'Post-completion OPT: file Form I-765 up to 90 days before and no later than 60 days after you complete your degree, and within 30 days of your DSO entering the recommendation.',
+    run: (v, { today }) => { const t = parseDate(today), e = parseDate(v.end ?? ''); if (!t || !e) return null; const a = plus(e, -90), b = plus(e, 60); const left = days(t, b), opens = days(t, a); return out(left, `File ${iso(a)} to ${iso(b)}`, [left < 0 ? 'The window has closed.' : opens > 0 ? `Opens in ${opens} days.` : `Open now: ${left} days left.`], left < 0 ? 'bad' : left < 30 ? 'warn' : 'good'); } },
+  { id: 'optUnemployed', group: 'Status', title: 'OPT unemployment days', fields: [date('start', 'OPT start date on your EAD'), num('worked', 'Days employed since then', '0'), yn('stem', 'On the STEM OPT extension?')], source: 'https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/f-1-optional-practical-training-opt',
+    note: 'Post-completion OPT allows 90 days of unemployment in total; the STEM extension raises the total to 150. Your SEVIS record is the official count.',
+    run: (v, { today }) => { const t = parseDate(today), s = parseDate(v.start ?? ''); const w = n(v.worked); if (!t || !s || t < s || !nonneg(w)) return null; const gone = days(s, t); if (w > gone) return null; const cap = v.stem === 'yes' ? 150 : 90; const left = cap - (gone - w); return out(left, left >= 0 ? `${left} of ${cap} days left` : `${-left} days over the limit`, [`${gone - w} unemployment days used.`], left < 0 ? 'bad' : left <= 30 ? 'warn' : 'good'); } },
+  { id: 'stemReports', group: 'Status', title: 'STEM OPT report dates', fields: [date('start', 'STEM OPT start date')], source: 'https://studyinthestates.dhs.gov/stem-opt-hub/for-students/students-stem-opt-reporting-requirements',
+    note: 'Validate your record with your DSO every six months. Self-evaluations on Form I-983 are due within 10 days of the 12-month point and of the end of training.',
+    run: (v, { today }) => { const t = parseDate(today), s = parseDate(v.start ?? ''); if (!t || !s) return null; const due = [6, 12, 18, 24].map((m) => ({ d: plusMonths(s, m), what: m === 12 ? 'validation + first self-evaluation' : m === 24 ? 'final validation + final self-evaluation' : 'validation' })); const next = due.find((x) => x.d >= t); return out(next ? days(t, next.d) : -1, next ? `Next: ${iso(next.d)}` : 'All report dates have passed', due.map((x) => `${iso(x.d)}: ${x.what}`), next && days(t, next.d) <= 14 ? 'warn' : undefined); } },
+  { id: 'travelSignature', group: 'Status', title: 'Is my travel signature still valid?', fields: [date('signed', 'Date your DSO signed the I-20'), date('back', 'Date you re-enter the US'), yn('opt', 'On OPT?')], source: 'https://studyinthestates.dhs.gov/students/traveling-as-an-international-student',
+    note: 'The signature must be less than a year old when you re-enter. On OPT, schools commonly ask for one less than 6 months old: confirm with your DSO.',
+    run: (v) => { const s = parseDate(v.signed ?? ''), b = parseDate(v.back ?? ''); if (!s || !b || b < s) return null; const d = days(b, plusMonths(s, v.opt === 'yes' ? 6 : 12)); return out(d, d >= 0 ? 'Signature still valid' : 'Get a new signature first', [d >= 0 ? `${d} days to spare.` : 'Ask your international office a few weeks before you leave.'], d >= 0 ? 'good' : 'bad'); } },
+  { id: 'addressTimer', group: 'Status', title: 'Address change deadline', fields: [date('moved', 'Date you moved')], source: STATUS_SRC,
+    run: (v, { today }) => { const t = parseDate(today), m = parseDate(v.moved ?? ''); if (!t || !m) return null; const by = plus(m, 10); const d = days(t, by); return out(d, d >= 0 ? `Report by ${iso(by)}` : `${-d} days late`, [d >= 0 ? `${d} days left. Update it in your school portal.` : 'Update your address in the school portal now and tell your DSO.'], d < 0 ? 'bad' : d <= 3 ? 'warn' : 'good'); } },
+  { id: 'statusAudit', group: 'Status', title: 'Status self-check', fields: [yn('fullTime', 'Enrolled full-time this term?', 'yes'), yn('online', 'More than one online class counting toward full-time?'), yn('work', 'Any work without authorization (including freelance)?'), yn('address', 'Address up to date with your school?', 'yes'), yn('i20', 'I-20 end date still in the future?', 'yes')], source: STATUS_SRC, note: ASK_DSO,
+    run: (v) => { const f = flagged(v, [['fullTime', 'no', 'Below full-time without an approved Reduced Course Load.'], ['online', 'yes', 'Only one online class (3 credits) counts toward full-time.'], ['work', 'yes', 'Unauthorized work is the hardest problem to fix: stop and get advice.'], ['address', 'no', 'Report a new address within 10 days of moving.'], ['i20', 'no', 'Your I-20 has ended: contact your DSO today.']]); return out(f.length, f.length ? `${f.length} to raise with your DSO` : 'No red flags', f, f.length ? 'bad' : 'good'); } },
+  { id: 'creditGuard', group: 'Status', title: 'Can I drop this class?', fields: [num('credits', 'Credits you are registered for'), num('drop', 'Credits you want to drop'), { key: 'level', label: 'Level', kind: 'choice', options: [['ug', 'Undergraduate'], ['grad', 'Graduate']], default: 'ug' }], source: 'https://www.ecfr.gov/current/title-8/chapter-I/subchapter-B/part-214/section-214.2#p-214.2(f)(6)',
+    run: (v) => { const c = n(v.credits), d = n(v.drop); if (!pos(c) || !nonneg(d) || d > c) return null; const left = c - d; if (v.level === 'grad') return out(left, `${left} credits left`, ['Graduate full-time load is set by your school: check before you drop.'], 'warn'); return out(left, left >= 12 ? `${left} credits: still full-time` : `${left} credits: below full-time`, [left >= 12 ? 'Undergraduates need at least 12 credit hours a term.' : 'Do not drop until your DSO approves a Reduced Course Load.'], left >= 12 ? 'good' : 'bad'); } },
+  { id: 'cptCheck', group: 'Status', title: 'CPT readiness', fields: [yn('year', 'Completed one full academic year?', 'yes'), yn('required', 'Is the training required for every student in your program?'), yn('authorized', 'CPT authorization on your I-20 for these dates?')], source: 'https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/students-and-employment',
+    note: 'Aug 2026 SEVP guidance narrowed CPT and is being challenged in court; your school’s current policy decides. ' + ASK_DSO,
+    run: (v) => { const f = flagged(v, [['year', 'no', 'CPT usually needs one academic year first (some graduate programs differ).'], ['required', 'no', 'Many schools now approve CPT only for training the program requires.'], ['authorized', 'no', 'You must hold the authorization before your first day of work.']]); return out(f.length, f.length ? 'Not yet' : 'Looks ready', f, f.length ? 'warn' : 'good'); } },
+  { id: 'eadStart', group: 'Status', title: 'Can I start work on this date?', fields: [date('job', 'Job start date'), date('ead', 'Start date on your EAD'), yn('card', 'EAD card in your hand?')], source: OPT_USCIS,
+    run: (v) => { const j = parseDate(v.job ?? ''), e = parseDate(v.ead ?? ''); if (!j || !e) return null; const d = days(e, j); const ok = d >= 0 && v.card === 'yes'; return out(d, ok ? 'OK to start' : 'Do not start yet', [d < 0 ? `The job starts ${-d} days before your EAD does: ask to move the start date.` : v.card === 'yes' ? 'Report the employer to your DSO within 10 days.' : 'Wait until you hold the card and its start date has arrived.'], ok ? 'good' : 'bad'); } },
+];
+
+const MONEY_MORE: LifeTool[] = [
+  { id: 'remit', group: 'Money', title: 'Compare two money transfers', fields: [num('send', 'Amount you send (home currency)'), num('rateA', 'Service A rate (home currency per $1)'), num('feeA', 'Service A fee (home currency)', '0'), num('rateB', 'Service B rate'), num('feeB', 'Service B fee', '0')], source: 'https://www.consumerfinance.gov/consumer-tools/money-transfers/',
+    run: (v) => { const s = n(v.send), ra = n(v.rateA), fa = n(v.feeA), rb = n(v.rateB), fb = n(v.feeB); if (!pos(s, ra, rb) || !nonneg(fa, fb) || fa >= s || fb >= s) return null; const a = r2((s - fa) / ra), b = r2((s - fb) / rb); return out(Math.max(a, b), a === b ? 'Same amount arrives' : a > b ? `A delivers ${$(a - b)} more` : `B delivers ${$(b - a)} more`, [`A: ${$(a)} arrives. B: ${$(b)} arrives.`]); } },
+  // ponytail: simple interest added to the balance during the moratorium; lenders differ (some compound, some bill interest monthly). Use the lender's schedule for real numbers.
+  { id: 'loanEmi', group: 'Money', title: 'Education loan EMI', fields: [num('amount', 'Loan amount (home currency)'), num('rate', 'Interest rate % a year'), num('years', 'Repayment years'), num('wait', 'Months before repayment starts', '0')],
+    note: 'An estimate: interest during the study period is added to the loan. Your lender’s schedule is the real figure.',
+    run: (v) => { const p = n(v.amount), a = n(v.rate), y = n(v.years), w = n(v.wait); if (!pos(p, y) || !nonneg(a, w) || y > 40) return null; const r = a / 1200, k = y * 12; const owed = p * (1 + r * w); const emi = r ? (owed * r) / (1 - Math.pow(1 + r, -k)) : owed / k; return out(Math.round(emi), `${plain(emi)} a month`, [`Owed when repayment starts: ${plain(owed)}.`, `Total interest: ${plain(emi * k - p)}.`]); } },
+  { id: 'tuitionPlan', group: 'Money', title: 'Tuition payment plan', fields: [num('bill', 'Term bill ($)'), num('parts', 'Number of payments', '4'), num('fee', 'Plan enrolment fee ($)', '0')],
+    run: (v) => { const b = n(v.bill), k = n(v.parts), f = n(v.fee); if (!pos(b, k) || !nonneg(f) || !Number.isInteger(k)) return null; const each = r2((b + f) / k); return out(each, `${$(each)} per payment`, f ? [`The plan costs ${$(f)} more than paying at once.`] : []); } },
+  { id: 'ficaRefund', group: 'Money', title: 'FICA taken by mistake', fields: [num('wages', 'Wages FICA was taken from ($)')], source: 'https://www.irs.gov/individuals/international-taxpayers/foreign-student-liability-for-social-security-and-medicare-taxes',
+    note: 'Only if you are a nonresident for tax (usually your first 5 calendar years as F-1). Ask your employer for the refund first.',
+    run: (v) => { const w = n(v.wages); if (!pos(w)) return null; const x = r2(w * 0.0765); return out(x, `About ${$(x)} to ask back`, ['Social Security 6.2% + Medicare 1.45%.']); } },
+  { id: 'homeBudget', group: 'Money', title: 'Monthly spend in home currency', fields: [num('spend', 'Monthly spend ($)'), num('rate', 'Rate (home currency per $1)'), num('budget', 'Monthly budget (home currency)')],
+    run: (v) => { const s = n(v.spend), r = n(v.rate), b = n(v.budget); if (!pos(s, r, b)) return null; const d = Math.round(b - s * r); return out(d, d >= 0 ? `${plain(d)} under budget` : `${plain(-d)} over budget`, [`You spend ${plain(s * r)} a month.`], d >= 0 ? 'good' : 'bad'); } },
+  { id: 'monthOne', group: 'Money', title: 'First-month cost', fields: [num('deposit', 'Security deposit ($)', '0'), num('rent', 'First month’s rent ($)'), num('setup', 'Bedding, kitchen, furniture ($)', '0'), num('phone', 'Phone plan ($)', '0'), num('food', 'Groceries ($)', '0'), num('other', 'Transport and other ($)', '0')],
+    note: 'Use your own quotes: costs differ a lot by city.',
+    run: (v) => { const xs = ['deposit', 'rent', 'setup', 'phone', 'food', 'other'].map((k) => n(v[k])); if (!nonneg(...xs) || !pos(xs[1])) return null; const t = r2(xs.reduce((a, b) => a + b, 0)); return out(t, $(t), [`${$(t - xs[1])} of this is one-off or first-month only.`]); } },
+  { id: 'evenSplit', group: 'Money', title: 'Split rent and utilities evenly', fields: [num('rent', 'Rent ($)'), num('utilities', 'Utilities ($)', '0'), num('people', 'People', '2')],
+    run: (v) => { const r = n(v.rent), u = n(v.utilities), p = n(v.people); if (!pos(r, p) || !nonneg(u) || !Number.isInteger(p)) return null; const s = r2((r + u) / p); return out(s, `${$(s)} each`); } },
+  { id: 'taxForms', group: 'Money', title: 'Which tax forms do I file?', fields: [yn('income', 'Any US income last year (job, taxable scholarship)?')], source: 'https://www.irs.gov/individuals/international-taxpayers/taxation-of-nonresident-aliens',
+    note: 'Assumes you are a nonresident for tax (usually your first 5 calendar years as F-1). See the Taxes checklist.',
+    run: (v) => (v.income === 'yes' ? out(2, 'Form 8843 + Form 1040-NR', ['Due April 15 if you had wages.', 'Most states want a state return too.']) : v.income === 'no' ? out(1, 'Form 8843 only', ['Due June 15, even with zero income.']) : null) },
+];
+
+const SAFETY: LifeTool[] = [
+  { id: 'rentScam', group: 'Safety', title: 'Is this rental listing a scam?', fields: [yn('payFirst', 'Asked to pay before you see it or sign a lease?'), yn('method', 'Payment by wire, gift card, crypto or payment app?'), yn('cheap', 'Rent far below similar places?'), yn('away', 'Owner says they are abroad and cannot show it?'), yn('rush', 'Pushed to decide today?')], source: 'https://consumer.ftc.gov/articles/rental-listing-scams',
+    run: (v) => { const k = ['payFirst', 'method', 'cheap', 'away', 'rush'].filter((x) => v[x] === 'yes').length; return out(k, k === 0 ? 'No warning signs' : k === 1 ? '1 warning sign' : `${k} warning signs: walk away`, [k ? 'Never pay a deposit for a place you (or someone you trust) have not seen.' : 'Still read the lease before paying anything.'], k >= 2 ? 'bad' : k ? 'warn' : 'good'); } },
+  { id: 'realOrScam', group: 'Safety', title: 'Is this call or message real?', fields: [yn('pay', 'Demands payment by gift card, wire, crypto or payment app?'), yn('threat', 'Threatens arrest or deportation unless you act now?'), yn('secret', 'Tells you to stay on the line or keep it secret?'), yn('personal', 'Asks for your SSN, passport or bank details?')], source: 'https://consumer.ftc.gov/articles/how-avoid-government-impersonation-scam',
+    note: 'No government agency will demand you wire money or pay with gift cards, cryptocurrency or a payment app (FTC).',
+    run: (v) => { const k = ['pay', 'threat', 'secret', 'personal'].filter((x) => v[x] === 'yes').length; return out(k, v.pay === 'yes' || k >= 2 ? 'Scam: hang up' : k ? 'Suspicious' : 'No warning signs', [k ? 'Hang up. Call your international office on the number from the school website, not one the caller gives.' : 'Unsure? Contact the agency yourself through its official website.'], v.pay === 'yes' || k >= 2 ? 'bad' : k ? 'warn' : 'good'); } },
+];
+
+const CAREER: LifeTool[] = [
+  { id: 'resumeCheck', group: 'Career', title: 'US resume check', fields: [yn('photo', 'Has a photo?'), yn('personal', 'Lists age, marital status, religion or passport number?'), yn('long', 'Longer than one page?'), yn('numbers', 'Bullets start with a verb and include results?', 'yes')],
+    note: 'Common US convention for students and new graduates; your career centre’s advice wins.',
+    run: (v) => { const f = flagged(v, [['photo', 'yes', 'Remove the photo.'], ['personal', 'yes', 'Remove personal details: name, email, phone, city and LinkedIn are enough.'], ['long', 'yes', 'Cut to one page.'], ['numbers', 'no', 'Rewrite bullets as action + result, with a number where you can.']]); return out(f.length, f.length ? `${f.length} to fix` : 'Ready to send', f, f.length ? 'warn' : 'good'); } },
+  { id: 'pitch', group: 'Career', title: 'Career fair introduction', fields: [{ key: 'name', label: 'Your name', kind: 'text' }, { key: 'degree', label: 'Degree and year (e.g. second-year MS in Data Science)', kind: 'text' }, { key: 'skill', label: 'One thing you built or did', kind: 'text' }, { key: 'want', label: 'What you are looking for', kind: 'text' }],
+    note: 'Say it out loud in under 30 seconds.',
+    run: (v) => { const [a, b, c, d] = ['name', 'degree', 'skill', 'want'].map((k) => (v[k] ?? '').trim().slice(0, 120)); if (!a || !b || !c || !d) return null; const text = `Hi, I’m ${a}, a ${b}. I ${c}, and I’m looking for ${d}.`; return out(text.split(/\s+/).length, text, [`${text.split(/\s+/).length} words.`]); } },
+];
+
+const STUDY_MORE: LifeTool[] = [
+  { id: 'integrityCheck', group: 'Study', title: 'Is this allowed? (academic integrity)', fields: [yn('copy', 'Using someone’s words or code without citing them?'), yn('share', 'Sharing answers for individual work?'), yn('reuse', 'Reusing your own old paper without permission?'), yn('ai', 'Using an AI tool the syllabus does not allow?')],
+    note: 'US universities treat each of these as a violation unless the instructor says otherwise. Your syllabus and honor code decide.',
+    run: (v) => { const k = ['copy', 'share', 'reuse', 'ai'].filter((x) => v[x] === 'yes').length; return out(k, k ? 'Ask your instructor first' : 'You’re fine', [k ? 'Penalties can include failing the course or suspension, which can affect your status.' : 'When unsure, cite it or ask.'], k ? 'bad' : 'good'); } },
+];
+
+export const LIFE_KIT: LifeTool[] = [...STATUS, ...MONEY, ...MONEY_MORE, ...STUDY, ...STUDY_MORE, ...LIFE, ...TRAVEL, ...SAFETY, ...CAREER];
+export const LIFE_GROUPS: LifeGroup[] = ['Status', 'Money', 'Study', 'Life', 'Travel', 'Safety', 'Career'];
 const BY_ID: Record<string, LifeTool> = Object.fromEntries(LIFE_KIT.map((t) => [t.id, t]));
 /** Runs a tool by id. Unknown ids, bad input or an internal error all return null, never throw. */
 export function runLife(id: string, values: Record<string, string>, ctx: { today: string }): LifeOut | null {

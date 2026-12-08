@@ -2,6 +2,8 @@
  * Static, source-linked checklists (US / F-1). Pure data + progress helper; checked by lib/checklists.check.ts.
  * Every item is either an official rule (with an official source) or a labelled suggestion.
  */
+import { MORE_CHECKLISTS } from './checklistsMore.ts';
+
 export type ChecklistItem = {
   id: string; title: string; detail: string; kind: 'official' | 'suggestion'; sourceUrl?: string; group?: string;
   /** Step-by-step guide, shown when the task is opened. */
@@ -422,6 +424,7 @@ export const CHECKLISTS: Checklist[] = [
       { id: 'who', title: 'Who do I ask about my own case?', detail: 'Your school’s international student office (your DSO). LandHere gives general information, not legal advice.', kind: 'suggestion' },
     ],
   },
+  ...MORE_CHECKLISTS,
   { id: 'my-tasks', title: 'My tasks', subtitle: 'Your own to-dos', items: [] },
 ];
 

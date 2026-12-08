@@ -7,11 +7,11 @@ const check = (n: string, f: () => void) => { try { f(); console.log(`  ok  ${n}
 const ctx = { today: '2026-11-03' };
 const v = (id: string, x: Record<string, string>) => runLife(id, x, ctx)?.value;
 const near = (a: number | undefined, b: number, tol = 0.01) => assert.ok(a !== undefined && Math.abs(a - b) <= tol, `${a} != ${b}`);
-console.log('\nLife kit (50 tools)');
+console.log('\nLife kit (73 tools)');
 
-check('registry: 50 tools, unique ids, labelled fields, garbage rejected, defaults never throw', () => {
-  assert.equal(LIFE_KIT.length, 50);
-  assert.equal(new Set(LIFE_KIT.map((t) => t.id)).size, 50);
+check('registry: 73 tools, unique ids, labelled fields, garbage rejected, defaults never throw', () => {
+  assert.equal(LIFE_KIT.length, 73);
+  assert.equal(new Set(LIFE_KIT.map((t) => t.id)).size, 73);
   for (const t of LIFE_KIT) {
     assert.ok(t.title && t.group && t.fields.length, t.id);
     assert.doesNotThrow(() => runLife(t.id, Object.fromEntries(t.fields.map((f) => [f.key, f.default ?? ''])), ctx), t.id);
@@ -76,6 +76,50 @@ check('visa and travel', () => {
   near(v('bagFee', { overweight: '100', extraBag: '150' }), 100);
   near(v('leaveBy', { flight: '21:00', travel: '120', intl: 'yes' }), 16);
   near(v('tripPerDay', { total: '1200', days: '12' }), 100);
+});
+check('status dates', () => {
+  near(v('i20End', { end: '2026-12-03' }), 30);
+  near(v('optWindow', { end: '2026-12-18' }), 105);
+  assert.equal(runLife('optWindow', { end: '2026-12-18' }, ctx)!.big, 'File 2026-09-19 to 2027-02-16');
+  near(v('optUnemployed', { start: '2026-08-05', worked: '60', stem: 'no' }), 60);
+  near(v('optUnemployed', { start: '2026-08-05', worked: '60', stem: 'yes' }), 120);
+  assert.equal(v('optUnemployed', { start: '2026-08-05', worked: '200', stem: 'no' }), undefined);
+  assert.equal(runLife('optUnemployed', { start: '2026-06-01', worked: '0', stem: 'no' }, ctx)!.tone, 'bad');
+  near(v('stemReports', { start: '2026-08-31' }), 117);
+  assert.equal(runLife('stemReports', { start: '2026-08-31' }, ctx)!.big, 'Next: 2027-02-28');
+  near(v('travelSignature', { signed: '2026-01-10', back: '2027-01-05', opt: 'no' }), 5);
+  assert.equal(runLife('travelSignature', { signed: '2026-01-10', back: '2027-01-05', opt: 'yes' }, ctx)!.tone, 'bad');
+  near(v('addressTimer', { moved: '2026-10-30' }), 6);
+  near(v('eadStart', { job: '2026-12-01', ead: '2026-12-05', card: 'yes' }), -4);
+  assert.equal(runLife('eadStart', { job: '2026-12-05', ead: '2026-12-05', card: 'no' }, ctx)!.tone, 'bad');
+});
+check('status, safety and career checks', () => {
+  near(v('statusAudit', { fullTime: 'yes', online: 'no', work: 'no', address: 'yes', i20: 'yes' }), 0);
+  near(v('statusAudit', { fullTime: 'no', online: 'no', work: 'yes', address: 'yes', i20: 'yes' }), 2);
+  near(v('creditGuard', { credits: '15', drop: '4', level: 'ug' }), 11);
+  assert.equal(runLife('creditGuard', { credits: '15', drop: '3', level: 'ug' }, ctx)!.tone, 'good');
+  assert.equal(runLife('creditGuard', { credits: '9', drop: '3', level: 'grad' }, ctx)!.tone, 'warn');
+  near(v('cptCheck', { year: 'yes', required: 'no', authorized: 'no' }), 2);
+  near(v('rentScam', { payFirst: 'yes', method: 'yes', cheap: 'no', away: 'no', rush: 'no' }), 2);
+  assert.equal(runLife('realOrScam', { pay: 'yes', threat: 'no', secret: 'no', personal: 'no' }, ctx)!.tone, 'bad');
+  assert.equal(runLife('realOrScam', { pay: 'no', threat: 'no', secret: 'no', personal: 'no' }, ctx)!.tone, 'good');
+  near(v('resumeCheck', { photo: 'no', personal: 'no', long: 'no', numbers: 'yes' }), 0);
+  assert.match(runLife('pitch', { name: 'Asha', degree: 'first-year MS student', skill: 'built a bus tracker', want: 'a summer internship' }, ctx)!.big, /^Hi, I’m Asha, a first-year MS student./);
+  assert.equal(v('pitch', { name: 'Asha', degree: '', skill: 'x', want: 'y' }), undefined);
+  near(v('integrityCheck', { copy: 'no', share: 'no', reuse: 'no', ai: 'yes' }), 1);
+});
+check('money abroad', () => {
+  near(v('remit', { send: '100000', rateA: '85', feeA: '0', rateB: '84', feeB: '1000' }), 1178.57);
+  near(v('loanEmi', { amount: '1000000', rate: '0', years: '10', wait: '0' }), 8333);
+  near(v('loanEmi', { amount: '100000', rate: '12', years: '1', wait: '0' }), 8885);
+  near(v('loanEmi', { amount: '100000', rate: '12', years: '1', wait: '12' }), 9951);
+  near(v('tuitionPlan', { bill: '10000', parts: '4', fee: '40' }), 2510);
+  near(v('ficaRefund', { wages: '1000' }), 76.5);
+  near(v('homeBudget', { spend: '1500', rate: '85', budget: '120000' }), -7500);
+  near(v('monthOne', { deposit: '1000', rent: '1000', setup: '0', phone: '0', food: '0', other: '0' }), 2000);
+  near(v('evenSplit', { rent: '2000', utilities: '100', people: '3' }), 700);
+  near(v('taxForms', { income: 'yes' }), 2);
+  near(v('taxForms', { income: 'no' }), 1);
 });
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log('\nAll life kit checks passed.\n');

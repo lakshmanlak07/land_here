@@ -1,0 +1,268 @@
+/**
+ * More side lists (US / F-1): policy updates, housing, money, safety, career, classroom, daily life.
+ * Same rules as lib/checklists.ts: an `official` item carries an official https source; everything else is a labelled suggestion.
+ * Merged into CHECKLISTS there, so lib/checklists.check.ts covers these too.
+ * Dated items say when they were last reviewed; re-check them before each release.
+ */
+import type { Checklist } from './checklists.ts';
+
+const TRAVEL = 'https://studyinthestates.dhs.gov/students/traveling-as-an-international-student';
+const H1B = 'https://www.uscis.gov/working-in-the-united-states/temporary-workers/h-1b-specialty-occupations/h-1b-cap-season';
+const CAP_GAP = 'https://www.uscis.gov/working-in-the-united-states/temporary-workers/h-1b-specialty-occupations/extension-of-post-completion-optional-practical-training-opt-and-f-1-status-for-eligible-students';
+const FTC_GOV = 'https://consumer.ftc.gov/articles/how-avoid-government-impersonation-scam';
+const GLOSSARY = 'https://www.healthcare.gov/glossary/';
+const DRIVING = 'https://studyinthestates.dhs.gov/students/study/driving-in-the-united-states';
+const CREDIT = 'https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/';
+
+export const MORE_CHECKLISTS: Checklist[] = [
+  {
+    id: 'policy-updates', title: 'Rule changes to know', subtitle: 'Last reviewed 8 Dec 2026', info: true,
+    items: [
+      { id: 'ds', title: 'Duration of status (D/S) still applies', detail: 'A DHS rule to replace D/S with a fixed end date was due to start on 15 Sep 2026. A federal court in Massachusetts paused it on 14 Sep and struck it down on 16 Nov 2026. The government can appeal. Your I-94 should still show D/S. Reported by university international offices; reviewed 8 Dec 2026.', kind: 'suggestion', sourceUrl: 'https://internationaloffice.berkeley.edu/immigration/end-of-ds-students' },
+      { id: 'cpt', title: 'CPT narrowed in Aug 2026', detail: 'SEVP guidance limits CPT to training required of all students in a program, and a lawsuit challenges it. Ask your international office before accepting an off-campus offer.', kind: 'official', sourceUrl: 'https://www.umass.edu/news/federal-actions/cpt-update' },
+      { id: 'h1b-fee', title: 'H-1B $100,000 payment: in court', detail: 'A Sep 2025 proclamation added a $100,000 payment for some new H-1B petitions. USCIS reports a Jun 2026 court decision against its guidance. Check the USCIS page before you or an employer rely on any figure.', kind: 'official', sourceUrl: H1B },
+      { id: 'imposters', title: 'Callers are posing as DHS and ICE officers', detail: 'Universities reported spoofed calls through 2026. Real officers do not demand payment by phone. See “Scam calls: what to say”.', kind: 'official', sourceUrl: FTC_GOV },
+      { id: 'how', title: 'How to read this list', detail: 'These rules are changing in court. Check the review date above and confirm anything that affects you with your international office.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'h1b-capgap', title: 'H-1B season and cap-gap', subtitle: 'After OPT: the basics', info: true,
+    items: [
+      { id: 'employer', title: 'An employer files for you', detail: 'You cannot apply for H-1B yourself. The employer registers you, and files a petition if you are selected.', kind: 'official', sourceUrl: H1B },
+      { id: 'dates', title: 'Registration dates are announced each year', detail: 'USCIS publishes the registration window, the selection process and the fees for each cap season on its H-1B page. They changed in 2025–26, so read the current page.', kind: 'official', sourceUrl: H1B },
+      { id: 'cap-gap', title: 'Cap-gap can bridge OPT to H-1B', detail: 'If your employer files a cap-subject H-1B petition asking for a change of status while your OPT is still valid, your status and work authorization are extended until April 1 of the fiscal year requested, or the H-1B start date if that is earlier.', kind: 'official', sourceUrl: CAP_GAP },
+      { id: 'i20', title: 'Get a cap-gap I-20 from your DSO', detail: 'It is your proof of continued work authorization for your employer.', kind: 'official', sourceUrl: CAP_GAP },
+      { id: 'travel', title: 'Ask before travelling during cap-gap', detail: 'Leaving the US while a change of status is pending can cause problems. Ask your DSO and the employer’s lawyer first.', kind: 'suggestion' },
+      { id: 'early', title: 'Raise sponsorship early', detail: 'Ask employers about H-1B and E-Verify before you accept. See “Talking about sponsorship”.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'reentry-pack', title: 'Re-entry document pack', subtitle: 'What to carry when you fly back',
+    items: [
+      { id: 'passport', group: 'Everyone', title: 'Passport, valid on the day you return', detail: 'Renew early if it is close to expiring.', kind: 'official', sourceUrl: TRAVEL },
+      { id: 'visa', group: 'Everyone', title: 'Unexpired F-1 visa stamp', detail: 'If it has expired you need a new visa appointment abroad first. Try the Visa stamp tool.', kind: 'official', sourceUrl: TRAVEL },
+      { id: 'i20', group: 'Everyone', title: 'I-20 with a travel signature under a year old', detail: 'Try the travel signature tool in Life kit.', kind: 'official', sourceUrl: TRAVEL },
+      { id: 'proof', group: 'Everyone', title: 'Proof of enrolment and funds', detail: 'A transcript or enrolment letter, and a recent bank statement or funding letter.', kind: 'suggestion' },
+      { id: 'ead', group: 'On OPT', title: 'EAD card', detail: 'Carry the card itself, not a photo.', kind: 'suggestion' },
+      { id: 'job', group: 'On OPT', title: 'Job offer or employment letter', detail: 'A recent letter from your employer confirming your role.', kind: 'suggestion' },
+      { id: 'i94', group: 'After you land', title: 'Download your new I-94', detail: 'Every entry creates a new record. Check it says F-1 and D/S.', kind: 'official', sourceUrl: 'https://i94.cbp.dhs.gov' },
+    ],
+  },
+  {
+    id: 'lease-check', title: 'Before you sign a lease', subtitle: 'Red flags and words to know',
+    items: [
+      { id: 'read', title: 'Read every page before you pay anything', detail: 'A lease is a contract. Ask for time to read it; a real landlord will give it.', kind: 'suggestion' },
+      { id: 'dates', title: 'Check the dates against your program', detail: 'Many leases run 12 months. Ask what happens if you leave for the summer or graduate early.', kind: 'suggestion' },
+      { id: 'deposit', title: 'Security deposit: how much, and how you get it back', detail: 'Get the amount and the return conditions in writing. Rules differ by state.', kind: 'suggestion' },
+      { id: 'utilities', title: 'Which utilities are included', detail: 'Heat, electricity, water, internet and trash can add a lot to the rent.', kind: 'suggestion' },
+      { id: 'joint', title: '“Joint and several” means you can owe a roommate’s share', detail: 'If one person stops paying, the landlord can ask the rest for the full rent.', kind: 'suggestion' },
+      { id: 'guarantor', title: 'Co-signer or guarantor', detail: 'Landlords often ask students without US credit for one. Ask about alternatives: a larger deposit or a guarantor service.', kind: 'suggestion' },
+      { id: 'sublet', title: 'Subletting and breaking the lease', detail: 'Find the clause before you sign. Subletting without permission can cost you the deposit.', kind: 'suggestion' },
+      { id: 'fees', title: 'Late fees and other charges', detail: 'Look for application, move-in, pet and late fees.', kind: 'suggestion' },
+      { id: 'scam', title: 'Run the listing through the scam check', detail: 'Life kit → Safety → Is this rental listing a scam?', kind: 'official', sourceUrl: 'https://consumer.ftc.gov/articles/rental-listing-scams' },
+      { id: 'complaint', title: 'Problems with a landlord', detail: 'USA.gov explains where to complain and how to find your state’s tenant rules. Many universities also have free student legal services.', kind: 'official', sourceUrl: 'https://www.usa.gov/tenant-rights' },
+    ],
+  },
+  {
+    id: 'roommate-agreement', title: 'Roommate agreement', subtitle: 'Agree these before you move in',
+    items: [
+      { id: 'rent', title: 'Who pays what rent, and when', detail: 'Try the rent tools in Life kit. Decide who sends the payment to the landlord.', kind: 'suggestion' },
+      { id: 'bills', title: 'Utilities and internet', detail: 'Whose name is on each bill, and how you split them.', kind: 'suggestion' },
+      { id: 'food', title: 'Kitchen and food', detail: 'Shared or separate groceries, shared cookware, and any vegetarian or other kitchen rules.', kind: 'suggestion' },
+      { id: 'cleaning', title: 'Cleaning', detail: 'A weekly rota for kitchen, bathroom and trash.', kind: 'suggestion' },
+      { id: 'guests', title: 'Guests and overnight stays', detail: 'How much notice, and how many nights.', kind: 'suggestion' },
+      { id: 'quiet', title: 'Quiet hours', detail: 'Especially during exams.', kind: 'suggestion' },
+      { id: 'leaving', title: 'Moving out', detail: 'How much notice, and who finds the replacement.', kind: 'suggestion' },
+      { id: 'write', title: 'Write it down and all sign', detail: 'A shared document is enough. Add your own points below as tasks.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'move-in-log', title: 'Move-in condition log', subtitle: 'Protect your deposit',
+    items: [
+      { id: 'photos', title: 'Photograph every room before you unpack', detail: 'Walls, floors, windows, inside the oven and fridge. Your phone stores the date.', kind: 'suggestion' },
+      { id: 'test', title: 'Test taps, lights, locks, heating and appliances', detail: 'Check the smoke detector too.', kind: 'suggestion' },
+      { id: 'form', title: 'Fill in the landlord’s inspection form', detail: 'List every mark and fault. If there is no form, write your own list.', kind: 'suggestion' },
+      { id: 'email', title: 'Email the photos and list to the landlord the same day', detail: 'The email is your dated record. Keep a copy in your own account.', kind: 'suggestion' },
+      { id: 'repairs', title: 'Ask for repairs in writing', detail: 'Email, not only a phone call.', kind: 'suggestion' },
+      { id: 'move-out', title: 'Repeat the photos when you move out', detail: 'After cleaning, before you hand back the keys.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'temp-stay', title: 'First nights: temporary stay', subtitle: 'If your room is not ready when you land',
+    items: [
+      { id: 'gap', title: 'Compare your move-in date with your flight', detail: 'Count the nights you need to cover.', kind: 'suggestion' },
+      { id: 'early', title: 'Ask about early arrival or temporary housing', detail: 'Housing and the international office often have a few rooms or a list of options.', kind: 'suggestion' },
+      { id: 'association', title: 'Ask the student association', detail: 'Many international and country associations host new students for a few nights. Use the contact on the university’s own site.', kind: 'suggestion' },
+      { id: 'book', title: 'Book refundable nights near campus', detail: 'Check the cancellation terms before paying.', kind: 'suggestion' },
+      { id: 'address', title: 'Save the address offline', detail: 'You may be asked where you are staying when you enter the US.', kind: 'suggestion' },
+      { id: 'luggage', title: 'Plan where your bags go', detail: 'Ask whether you can store luggage before check-in.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'furniture', title: 'Room starter list', subtitle: 'Add your own cost to each item',
+    items: [
+      { id: 'bed', group: 'Sleep', title: 'Mattress, pillow, sheets, blanket', detail: 'Check the bed size your room uses (dorms are often Twin XL).', kind: 'suggestion' },
+      { id: 'desk', group: 'Study', title: 'Desk, chair, lamp', detail: 'Ask what the room already includes.', kind: 'suggestion' },
+      { id: 'kitchen', group: 'Kitchen', title: 'One pot, one pan, knife, plate, bowl, cup, cutlery', detail: 'A pressure cooker or rice cooker if you cook at home.', kind: 'suggestion' },
+      { id: 'laundry', group: 'Everyday', title: 'Laundry bag, hangers, towels', detail: '', kind: 'suggestion' },
+      { id: 'power', group: 'Everyday', title: 'Power strip and plug adapters', detail: 'The US uses 120 V, Type A/B plugs.', kind: 'suggestion' },
+      { id: 'free', group: 'Save money', title: 'Look for free and used items first', detail: 'Campus reuse programs, move-out sales in May and August, and student groups.', kind: 'suggestion' },
+      { id: 'inspect', group: 'Save money', title: 'Inspect used mattresses and sofas', detail: 'Check seams for bed bugs before bringing anything home.', kind: 'suggestion' },
+      { id: 'measure', group: 'Save money', title: 'Measure doors and stairs before buying big items', detail: '', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'credit-start', title: 'Start your US credit history', subtitle: 'From no score to a first score',
+    items: [
+      { id: 'why', title: 'You start with no US credit history', detail: 'Credit from home does not transfer. Landlords, phone carriers and lenders look at your US record.', kind: 'official', sourceUrl: CREDIT },
+      { id: 'account', title: 'Open a bank account first', detail: 'See the Banking checklist.', kind: 'suggestion' },
+      { id: 'card', title: 'Get a student or secured card', detail: 'A secured card uses your own deposit as the limit. Some banks accept a passport instead of an SSN.', kind: 'official', sourceUrl: 'https://www.consumerfinance.gov/consumer-tools/credit-cards/' },
+      { id: 'small', title: 'Put one small regular purchase on it', detail: 'A phone bill or a streaming plan is enough.', kind: 'suggestion' },
+      { id: 'full', title: 'Pay the full statement every month', detail: 'Turn on automatic payment. Paying in full means no interest.', kind: 'suggestion' },
+      { id: 'low', title: 'Use a small part of your limit', detail: 'Under about a third is a common guide. Try the Credit use tool.', kind: 'suggestion' },
+      { id: 'report', title: 'Check your credit reports', detail: 'You can get them free. Look for accounts you do not recognise.', kind: 'official', sourceUrl: CREDIT },
+    ],
+  },
+  {
+    id: 'scam-scripts', title: 'Scam calls: what to say', subtitle: 'Scripts and where to report', info: true,
+    items: [
+      { id: 'gov', group: 'What to say', title: 'Caller says they are DHS, ICE, USCIS or police', detail: 'Say: “I will contact my international student office.” Then hang up. Do not confirm your name, address, passport or SEVIS number.', kind: 'suggestion' },
+      { id: 'never', group: 'What to say', title: 'No government agency demands payment by phone', detail: 'No government agency will demand you wire money or pay with gift cards, cryptocurrency or a payment app.', kind: 'official', sourceUrl: FTC_GOV },
+      { id: 'spoof', group: 'What to say', title: 'Caller ID can be faked', detail: 'A real-looking number proves nothing. Call back on the number from the agency’s official website.', kind: 'suggestion' },
+      { id: 'landlord', group: 'What to say', title: '“Send the deposit to hold the room”', detail: 'Say: “I pay after I see the room and sign the lease.”', kind: 'official', sourceUrl: 'https://consumer.ftc.gov/articles/rental-listing-scams' },
+      { id: 'job', group: 'What to say', title: '“Pay a fee to start the job” or “deposit this cheque”', detail: 'Say no. Check any offer with your career centre, and check you are authorized to do the work.', kind: 'official', sourceUrl: 'https://consumer.ftc.gov/articles/job-scams' },
+      { id: 'paid', group: 'If it happened', title: 'Already paid or shared details?', detail: 'Call your bank or card company now, change your passwords, and tell your international office.', kind: 'suggestion' },
+      { id: 'ftc', group: 'Report it', title: 'Report fraud to the FTC', detail: 'Online, free.', kind: 'official', sourceUrl: 'https://reportfraud.ftc.gov/' },
+      { id: 'ice', group: 'Report it', title: 'ICE Tip Line: 866-347-2423', detail: 'For callers pretending to be immigration officers.', kind: 'official', sourceUrl: 'https://www.ice.gov/tipline', tel: '18663472423' },
+      { id: 'oig', group: 'Report it', title: 'DHS Office of Inspector General hotline', detail: 'For people impersonating DHS staff.', kind: 'official', sourceUrl: 'https://www.oig.dhs.gov/hotline' },
+      { id: 'campus', group: 'Report it', title: 'Tell your international office and campus police', detail: 'They warn other students.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'rights-card', title: 'Documents and officers', subtitle: 'General information, not legal advice', info: true,
+    items: [
+      { id: 'carry', title: 'Carry proof of your status', detail: 'Adults on a visa must carry their registration document; for most F-1 students that is the I-94 record. Keep a printed I-94 and copies of your passport, visa and I-20 with you, and the originals when you travel.', kind: 'official', sourceUrl: 'https://www.uscis.gov/alienregistration' },
+      { id: 'truth', title: 'Never give false information or documents', detail: 'It can cause far bigger problems than the original question.', kind: 'suggestion' },
+      { id: 'dso', title: 'Your international office is your first call', detail: 'Save its emergency number and the campus police number in your phone.', kind: 'suggestion' },
+      { id: 'lawyer', title: 'Questions about your rights? Ask a lawyer', detail: 'Many universities offer free consultations with an immigration lawyer through student legal services.', kind: 'suggestion' },
+      { id: 'scam', title: 'Phone “officers” asking for money are scammers', detail: 'See “Scam calls: what to say”.', kind: 'official', sourceUrl: FTC_GOV },
+    ],
+  },
+  {
+    id: 'emergency-card', title: 'Emergency info on your phone', subtitle: 'So helpers can reach your family',
+    items: [
+      { id: 'medical-id', title: 'Set up emergency info on your lock screen', detail: 'Phones can show medical details and contacts without unlocking.', kind: 'suggestion', steps: ['iPhone: open Health, tap your picture, then Medical ID', 'Turn on “Show When Locked”', 'Android: open Settings, then Safety & emergency', 'Fill in medical information and emergency contacts'] },
+      { id: 'contacts', title: 'Add one contact in the US and one at home', detail: 'Write numbers with the country code (+91 …).', kind: 'suggestion' },
+      { id: 'health', title: 'List allergies, conditions and medicines in English', detail: '', kind: 'suggestion' },
+      { id: 'insurance', title: 'Save your insurance card', detail: 'Photo of both sides, and the member ID in your notes.', kind: 'suggestion' },
+      { id: 'paper', title: 'Keep a paper card in your wallet', detail: 'Name, school, emergency contact, international office number.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'sponsorship-script', title: 'Talking about sponsorship', subtitle: 'Honest answers for interviews', info: true,
+    items: [
+      { id: 'truth', title: 'Always answer truthfully', detail: 'A false answer about work authorization can cost you the job later, and your status.', kind: 'suggestion' },
+      { id: 'now', title: '“Are you authorized to work in the US?”', detail: 'On OPT with an EAD: “Yes. I am authorized to work on F-1 OPT.” Before OPT is approved, say when you expect it.', kind: 'suggestion' },
+      { id: 'future', title: '“Will you need sponsorship now or in the future?”', detail: 'For example: “I can work on OPT for 12 months without sponsorship, and my STEM degree allows a 24-month extension. After that I would need sponsorship.” Leave out the STEM part if it does not apply to you.', kind: 'suggestion' },
+      { id: 'everify', title: 'STEM OPT needs an E-Verify employer', detail: 'Ask: “Is the company enrolled in E-Verify?”', kind: 'official', sourceUrl: 'https://www.e-verify.gov/' },
+      { id: 'ask', title: 'Questions to ask them', detail: '“Have you hired students on OPT before?” “Do you sponsor H-1B for this role?”', kind: 'suggestion' },
+      { id: 'dates', title: 'Know your own dates', detail: 'Program end date, OPT start and end, STEM eligibility. The Status tools in Life kit work them out.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'career-fair', title: 'Career fair prep', subtitle: 'The week before and the day',
+    items: [
+      { id: 'list', title: 'Pick 5–8 employers from the fair list', detail: 'Read what each one does and which roles are open.', kind: 'suggestion' },
+      { id: 'resume', title: 'Fix and print your resume', detail: 'Life kit → Career → US resume check. Ask the career centre to review it.', kind: 'suggestion' },
+      { id: 'pitch', title: 'Practise your introduction', detail: 'Life kit → Career → Career fair introduction.', kind: 'suggestion' },
+      { id: 'questions', title: 'Prepare two questions per employer', detail: 'About the work, not things on their website.', kind: 'suggestion' },
+      { id: 'dress', title: 'Dress one step smarter than the job', detail: 'Business casual is usual; check your school’s guidance.', kind: 'suggestion' },
+      { id: 'notes', title: 'Write down names right after each talk', detail: '', kind: 'suggestion' },
+      { id: 'follow', title: 'Send a short thank-you within two days', detail: 'Mention one thing you discussed.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'email-templates', title: 'Emails to professors', subtitle: 'Short templates you can adapt', info: true,
+    items: [
+      { id: 'basics', title: 'The basics', detail: 'Use your school email. Subject: course number and the request. Start “Dear Professor [Last name],”. Keep it under six sentences.', kind: 'suggestion' },
+      { id: 'extension', title: 'Asking for an extension', detail: '“I am in [course, section]. I am writing to ask for an extension on [assignment], due [date], because [brief reason]. I could submit it by [new date]. I understand if this is not possible. Thank you, [Name, student ID]”', kind: 'suggestion' },
+      { id: 'hours', title: 'Asking for a meeting', detail: '“I am in [course]. I would like to talk about [topic]. I cannot attend office hours because [reason]. Could we meet at one of these times: [two options]?”', kind: 'suggestion' },
+      { id: 'recommendation', title: 'Asking for a recommendation letter', detail: '“I took [course] with you in [term] and earned [grade]. I am applying to [program], due [date]. Would you be able to write a strong letter for me? I have attached my resume and statement.” Ask at least three weeks ahead.', kind: 'suggestion' },
+      { id: 'absence', title: 'Missing a class', detail: '“I will miss class on [date] because [reason]. I will get the notes from a classmate. Is there anything else I should do?”', kind: 'suggestion' },
+      { id: 'rcl', title: 'Dropping a class? Email your DSO first', detail: '“I am an F-1 student considering dropping [course], which would leave me with [n] credits. Can we discuss whether I qualify for a Reduced Course Load before I do anything?”', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/students/maintaining-status' },
+    ],
+  },
+  {
+    id: 'us-classroom', title: 'US classroom rules', subtitle: 'Integrity, grades and what is expected', info: true,
+    items: [
+      { id: 'syllabus', title: 'The syllabus is the rulebook', detail: 'Deadlines, grading weights, late policy and what counts as cheating are all in it.', kind: 'suggestion' },
+      { id: 'cite', title: 'Cite every source, including code', detail: 'Using someone’s words, ideas or code without credit is plagiarism, even by accident.', kind: 'suggestion' },
+      { id: 'together', title: 'Ask before working together', detail: 'Group study is usually fine; shared answers on individual work usually are not.', kind: 'suggestion' },
+      { id: 'ai', title: 'AI tools: allowed only if the instructor says so', detail: 'Rules differ course by course.', kind: 'suggestion' },
+      { id: 'reuse', title: 'Do not reuse your own old work without permission', detail: '', kind: 'suggestion' },
+      { id: 'status', title: 'A suspension can affect your F-1 status', detail: 'If you are accused, talk to your international office as well as the academic office.', kind: 'suggestion' },
+      { id: 'participate', title: 'Speaking in class is often graded', detail: 'Questions and disagreement, politely put, are welcome.', kind: 'suggestion' },
+      { id: 'gpa', title: 'There is no official 10-point to 4.0 conversion', detail: 'Give your GPA on its original scale (for example 8.2/10) unless a school or an evaluation service converts it for you.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'wellbeing', title: 'Homesick? A weekly check-in', subtitle: 'Small things that help',
+    items: [
+      { id: 'normal', title: 'Know that it is common', detail: 'Most students feel it, often a few weeks after the first excitement fades.', kind: 'suggestion' },
+      { id: 'call', title: 'Fix a regular call home', detail: 'Same day and time each week. The time-zone tool helps.', kind: 'suggestion' },
+      { id: 'one', title: 'Join one group and go twice', detail: 'A club, a team, a faith or cultural group.', kind: 'suggestion' },
+      { id: 'body', title: 'Sleep, daylight, movement', detail: 'Short winter days hit harder than people expect.', kind: 'suggestion' },
+      { id: 'cook', title: 'Cook one meal from home this week', detail: '', kind: 'suggestion' },
+      { id: 'counselling', title: 'Find your campus counselling centre', detail: 'Usually included in your fees, and confidential.', kind: 'suggestion' },
+      { id: '988', title: '988 — if it feels too heavy', detail: 'Call or text 988 any time for free, confidential support.', kind: 'official', sourceUrl: 'https://988lifeline.org/', tel: '988' },
+    ],
+  },
+  {
+    id: 'culture', title: 'Everyday US customs', subtitle: 'Things nobody explains', info: true,
+    items: [
+      { id: 'tip', title: 'Tipping', detail: 'About 15–20% at sit-down restaurants and for taxis and haircuts. Not expected at counters, though the screen may ask.', kind: 'suggestion' },
+      { id: 'tax', title: 'Sales tax is added at the till', detail: 'The shelf price is usually before tax.', kind: 'suggestion' },
+      { id: 'hello', title: '“How are you?” is a greeting', detail: '“Good, thanks, you?” is the whole answer.', kind: 'suggestion' },
+      { id: 'time', title: 'Be on time', detail: 'Five minutes early for classes, meetings and interviews.', kind: 'suggestion' },
+      { id: 'names', title: 'Ask how to address professors', detail: '“Professor [Last name]” is safe until they say otherwise.', kind: 'suggestion' },
+      { id: 'no', title: 'A direct “no” is polite', detail: 'So is asking for help, in class and at work.', kind: 'suggestion' },
+      { id: 'split', title: 'Bills are usually split', detail: 'Friends pay for what they ordered unless someone offers.', kind: 'suggestion' },
+      { id: 'age', title: 'The drinking age is 21', detail: 'Carry ID. An alcohol offence can affect your visa.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'insurance-terms', title: 'Health insurance words', subtitle: 'What your plan summary means', info: true,
+    items: [
+      { id: 'premium', title: 'Premium', detail: 'What you pay for the plan itself, whether or not you use it.', kind: 'official', sourceUrl: GLOSSARY },
+      { id: 'deductible', title: 'Deductible', detail: 'What you pay for covered care each year before the plan starts to pay.', kind: 'official', sourceUrl: GLOSSARY },
+      { id: 'copay', title: 'Copayment', detail: 'A fixed amount for a covered service, such as $25 for a visit.', kind: 'official', sourceUrl: GLOSSARY },
+      { id: 'coinsurance', title: 'Coinsurance', detail: 'Your share of a covered bill as a percentage, after the deductible.', kind: 'official', sourceUrl: GLOSSARY },
+      { id: 'max', title: 'Out-of-pocket maximum', detail: 'The most you pay for covered care in a year. After that the plan pays 100%.', kind: 'official', sourceUrl: GLOSSARY },
+      { id: 'network', title: 'In-network', detail: 'Doctors and hospitals with a contract with your plan. Going outside the network usually costs much more.', kind: 'official', sourceUrl: GLOSSARY },
+      { id: 'example', title: 'Worked example', detail: 'A $1,000 bill with a $500 deductible and 20% coinsurance: you pay $500, then 20% of the other $500 ($100). Total $600. The Doctor bill tool does this with your numbers.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'driving-id', title: 'Driver’s licence or state ID', subtitle: 'Rules differ by state',
+    items: [
+      { id: 'read', title: 'Read the official guide for F-1 students', detail: 'Study in the States explains the steps and the documents.', kind: 'official', sourceUrl: DRIVING },
+      { id: 'active', title: 'Wait until your SEVIS record is active', detail: 'Check in with your school first and ask your DSO to confirm your record is Active before you apply.', kind: 'official', sourceUrl: DRIVING },
+      { id: 'agency', title: 'Find your state’s motor vehicle agency', detail: 'Its site lists the tests, fees and exact documents.', kind: 'official', sourceUrl: 'https://www.usa.gov/state-motor-vehicle-services' },
+      { id: 'docs', title: 'Gather your documents', detail: 'Usually passport, visa, I-20, I-94 and proof of address; some states ask for an SSN or a letter saying you are not eligible for one.', kind: 'suggestion', docs: ['Passport', 'F-1 visa', 'I-20', 'I-94 record', 'Proof of address'] },
+      { id: 'state-id', title: 'Not driving? Get a state ID card', detail: 'It lets you leave your passport at home.', kind: 'suggestion' },
+      { id: 'tests', title: 'Book the knowledge and road tests', detail: 'Ask whether your home licence lets you skip any step.', kind: 'suggestion' },
+      { id: 'insurance', title: 'Car insurance before you drive', detail: 'Nearly every state requires it.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'community', title: 'Find your people and your food', subtitle: 'Associations, groceries, festivals',
+    items: [
+      { id: 'directory', title: 'Search your school’s student organisation directory', detail: 'Look for the international, Indian or regional student association.', kind: 'suggestion' },
+      { id: 'official', title: 'Join groups through the association’s official page', detail: 'Unofficial chat groups are where housing and ticket scams spread.', kind: 'suggestion' },
+      { id: 'seniors', title: 'Ask a senior three questions', detail: 'Where to buy groceries from home, which phone network works on campus, and what they wish they had known.', kind: 'suggestion' },
+      { id: 'grocery', title: 'Find your nearest home-food grocery', detail: 'Add the stores you find below as your own tasks so they are saved.', kind: 'suggestion' },
+      { id: 'festival', title: 'Put one festival event in your calendar', detail: 'Associations run Diwali, Eid, Lunar New Year and other events.', kind: 'suggestion' },
+      { id: 'worship', title: 'Place of worship, if you want one', detail: 'The campus interfaith office keeps a list.', kind: 'suggestion' },
+    ],
+  },
+];
