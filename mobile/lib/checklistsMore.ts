@@ -265,4 +265,16 @@ export const MORE_CHECKLISTS: Checklist[] = [
       { id: 'worship', title: 'Place of worship, if you want one', detail: 'The campus interfaith office keeps a list.', kind: 'suggestion' },
     ],
   },
+  {
+    id: 'festivals-2027', title: 'Festival dates 2027', subtitle: 'For calls home and campus events', info: true,
+    items: [
+      { id: 'eid-fitr', title: 'Eid al-Fitr: around 9–10 March', detail: 'Depends on the moon sighting; confirm locally.', kind: 'suggestion' },
+      { id: 'holi', title: 'Holi: 22 March', detail: 'Holika Dahan is the night before.', kind: 'suggestion' },
+      { id: 'eid-adha', title: 'Eid al-Adha: around 16–17 May', detail: 'Depends on the moon sighting; confirm locally.', kind: 'suggestion' },
+      { id: 'rakhi', title: 'Raksha Bandhan: 17 August', detail: 'Post a rakhi two to three weeks ahead.', kind: 'suggestion' },
+      { id: 'navratri', title: 'Navratri begins: 30 September', detail: '', kind: 'suggestion' },
+      { id: 'diwali', title: 'Diwali: 29 October', detail: 'A Friday. Student associations usually hold the campus event on a nearby weekend.', kind: 'suggestion' },
+      { id: 'note', title: 'Dates can differ by a day', detail: 'Calendars vary by region and time zone. Check with family or your student association. Reviewed 8 Dec 2026.', kind: 'suggestion' },
+    ],
+  },
 ];

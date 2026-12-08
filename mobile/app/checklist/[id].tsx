@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../context/ThemeContext';
 import { Card } from '../../components/Card';
 import { In } from '../../components/ToolUI';
@@ -12,7 +14,7 @@ import { useSavedState } from '../../lib/useSavedState';
 import { useGameStore } from '../../lib/gameStore';
 import { dayOf, daysUntil, XP_PER_TASK } from '../../lib/gamify';
 import { remindDue } from '../../lib/reminders';
-import { CHECKLIST_BY_ID, grouped, NO_EXTRA, progress, sanitizeExtra, withCustom, type TaskMeta } from '../../lib/checklists';
+import { checklistHtml, shareText, CHECKLIST_BY_ID, grouped, NO_EXTRA, progress, sanitizeExtra, withCustom, type TaskMeta } from '../../lib/checklists';
 
 const FIELDS: { key: keyof TaskMeta; label: string; placeholder: string }[] = [
   { key: 'due', label: 'My deadline', placeholder: 'YYYY-MM-DD' },
@@ -32,6 +34,7 @@ export default function ChecklistScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const userId = useAuthStore((s) => s.user?.id ?? 'guest');
+  const firstName = useAuthStore((s) => s.user?.full_name?.trim().split(' ')[0] ?? '');
   const key = `checklist:${String(id)}:${userId}`;
   const [done, setDone] = useState<string[]>([]);
   const [extra, setExtra] = useSavedState(`checklist-extra:${String(id)}`, NO_EXTRA, sanitizeExtra);
@@ -69,6 +72,16 @@ export default function ChecklistScreen() {
   const list = withCustom(base, extra);
   const p = progress(list, done);
   const today = dayOf(new Date());
+  // Share or print just this list, with the student's own tasks, ticks and notes.
+  const one = { [list.id]: { done, extra } };
+  const only = [{ label: '', ids: [list.id] }];
+  const shareList = () => { Share.share({ message: shareText(firstName, one, only) }).catch(() => {}); };
+  const pdfList = async () => {
+    try {
+      const { uri } = await Print.printToFileAsync({ html: checklistHtml(firstName, one, only) });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Save ${list.title}` });
+    } catch { /* cancelled or no printer service: nothing to undo */ }
+  };
 
   const saveDone = (next: string[]) => { setDone(next); AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => {}); };
   const toggle = (itemId: string, title: string) => {
@@ -103,6 +116,16 @@ export default function ChecklistScreen() {
       {header(list.title)}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary }}>{list.subtitle}</Text>
+        <View style={[s.row, { alignItems: 'center' }]}>
+          <Pressable onPress={shareList} accessibilityRole="button" accessibilityLabel="Share this list" style={[s.btn, { borderColor: colors.primary }]}>
+            <Ionicons name="share-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>Share</Text>
+          </Pressable>
+          <Pressable onPress={pdfList} accessibilityRole="button" accessibilityLabel="Save this list as a PDF" style={[s.btn, { borderColor: colors.primary }]}>
+            <Ionicons name="document-text-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>PDF</Text>
+          </Pressable>
+        </View>
         {list.info ? null : (
           <>
             <View accessible accessibilityLabel={`${p.done} of ${p.total} done`} style={[s.bar, { backgroundColor: colors.surfaceAlt }]}>

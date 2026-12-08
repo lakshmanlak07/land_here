@@ -34,7 +34,8 @@
       "expo-web-browser",
       "expo-iap",
       "expo-font",
-      "expo-notifications"
+      "expo-notifications",
+      ["expo-image-picker", { "cameraPermission": "LandHere uses the camera to take photos of your room for your move-in log. Photos stay on your phone.", "photosPermission": "LandHere lets you add existing photos to your move-in log. Photos stay on your phone.", "microphonePermission": false }]
     ]
   }
 }

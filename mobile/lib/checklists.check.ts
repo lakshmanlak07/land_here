@@ -19,6 +19,18 @@ check('added side lists are merged in; screens that link to a list by id find it
   assert.equal(CHECKLISTS.at(-1)!.id, 'my-tasks');
   for (const c of CHECKLISTS) for (const i of c.items) if (i.tel) assert.match(i.tel, /^[0-9]{3,11}$/, c.id + '/' + i.id);
 });
+check('UK and Canada lists come from the verified seed; one list can be shared or printed alone', () => {
+  assert.equal(CHECKLIST_BY_ID['uk-student'].items.length, 14);
+  assert.equal(CHECKLIST_BY_ID['ca-student'].items.length, 12);
+  for (const id of ['uk-student', 'ca-student']) for (const i of CHECKLIST_BY_ID[id].items) assert.equal(i.kind, 'official');
+  const saved: Saved = { 'roommate-agreement': { done: ['rent'], extra: { custom: [{ id: 'c-1', title: 'No shoes inside' }], meta: {} } } };
+  const only = [{ label: '', ids: ['roommate-agreement'] }];
+  const t = shareText('Asha', saved, only);
+  assert.ok(t.includes('Roommate agreement (1/9)') && t.includes('[x] Who pays what rent, and when') && t.includes('[ ] No shoes inside'));
+  assert.ok(!t.includes('BEFORE ARRIVAL'));
+  const h = checklistHtml('Asha', saved, only);
+  assert.ok(h.includes('Roommate agreement (1/9)') && !h.includes('<h2>'));
+});
 check('progress ignores unknown and duplicate ticks', () => {
   const c = CHECKLIST_BY_ID['first-30-days'];
   assert.deepEqual(progress(c, []), { done: 0, total: c.items.length, pct: 0 });

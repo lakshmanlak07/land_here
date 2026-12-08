@@ -60,6 +60,8 @@ const TILE_GRADS: Record<string, readonly [string, string, string]> = {
   'scholarship-tracker': ['#CA8A04', '#A16207', '#854D0E'],
   'job-tracker': ['#0369A1', '#075985', '#0C4A6E'],
   policy: ['#1D4ED8', '#1E40AF', '#1E3A8A'],
+  syllabus: ['#4D7C0F', '#3F6212', '#365314'],
+  'move-in': ['#0369A1', '#075985', '#0C4A6E'],
 };
 
 // User's self-reported onboarding stage → the journey phase it corresponds to.
@@ -177,6 +179,8 @@ export default function HomeScreen() {
     { key: 'scholarship-tracker', title: 'My scholarships', subtitle: 'Deadlines and status', icon: 'list-outline', onPress: () => router.push('/scholarship-tracker' as Href) },
     { key: 'job-tracker', title: 'My job applications', subtitle: 'Deadlines and status', icon: 'briefcase-outline', onPress: () => router.push('/scholarship-tracker?kind=jobs' as Href) },
     { key: 'policy', title: 'Rule changes', subtitle: 'D/S, CPT, H-1B: what changed', icon: 'newspaper-outline', onPress: () => router.push('/checklist/policy-updates' as Href) },
+    { key: 'syllabus', title: 'Import syllabus dates', subtitle: 'Paste it, get reminders', icon: 'clipboard-outline', onPress: () => router.push('/syllabus-import' as Href) },
+    { key: 'move-in', title: 'Move-in photo log', subtitle: 'Dated photos, one PDF', icon: 'camera-outline', onPress: () => router.push('/move-in-log' as Href) },
     { key: 'lifekit', title: 'Life kit', subtitle: 'OPT dates, money, scams, study + more', icon: 'apps-outline', onPress: () => router.push('/life-kit' as Href) },
     { key: 'campus', title: 'Campus toolkit', subtitle: 'Final grade, study plan, split costs + 9', icon: 'calculator-outline', onPress: () => router.push('/campus' as Href) },
     { key: 'toolkit', title: 'Student toolkit', subtitle: 'Tax, OPT, budget, GPA + 9 more', icon: 'construct-outline', onPress: () => router.push('/student-tools' as Href) },
@@ -205,6 +209,7 @@ export default function HomeScreen() {
       case 'scholarship-tracker': return user?.wants_scholarships === true;
       case 'job-tracker': return user?.wants_to_work === true;
       case 'policy': return concerns.includes('visa');
+      case 'move-in': return concerns.includes('housing');
       case 'scholarships': return user?.wants_scholarships === true;
       case 'status': return concerns.includes('visa');
       case 'taxes': return user?.wants_to_work === true;

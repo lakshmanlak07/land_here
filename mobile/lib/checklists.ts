@@ -2,6 +2,7 @@
  * Static, source-linked checklists (US / F-1). Pure data + progress helper; checked by lib/checklists.check.ts.
  * Every item is either an official rule (with an official source) or a labelled suggestion.
  */
+import { CORRIDOR_CHECKLISTS } from './checklistsCorridors.ts';
 import { MORE_CHECKLISTS } from './checklistsMore.ts';
 
 export type ChecklistItem = {
@@ -425,6 +426,7 @@ export const CHECKLISTS: Checklist[] = [
     ],
   },
   ...MORE_CHECKLISTS,
+  ...CORRIDOR_CHECKLISTS,
   { id: 'my-tasks', title: 'My tasks', subtitle: 'Your own to-dos', items: [] },
 ];
 
@@ -602,12 +604,15 @@ export function nextTask(ids: string[], saved: Saved): { listId: string; listTit
   return dated[0] ?? open[0] ?? null;
 }
 
-/** Plain-text progress report, for sharing with family or saving offline. */
-export function shareText(name: string, saved: Saved): string {
+/** A labelled group of lists. An empty label prints no stage heading (used to share or print a single list). */
+export type Stage = { label: string; ids: string[] };
+
+/** Plain-text progress report, for sharing with family or saving offline. Defaults to the whole path. */
+export function shareText(name: string, saved: Saved, stages: Stage[] = PATH): string {
   const out = [`${name || 'My'} study-abroad checklist (LandHere)`];
-  for (const stage of PATH) {
+  for (const stage of stages) {
     const o = overall(stage.ids, saved);
-    out.push('', `${stage.label.toUpperCase()}: ${o.done}/${o.total} done`);
+    if (stage.label) out.push('', `${stage.label.toUpperCase()}: ${o.done}/${o.total} done`);
     for (const l of listsOf(stage.ids, saved)) {
       const done = saved[l.id]?.done ?? [];
       out.push('', `${l.title} (${progress(l, done).done}/${l.items.length})`);
@@ -655,8 +660,8 @@ export function costLeft(ids: string[], saved: Saved): { total: number; tasks: n
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** The whole path as a printable HTML page (for the PDF download). Everything the student typed is escaped. */
-export function checklistHtml(name: string, saved: Saved): string {
-  const body = PATH.map((stage) => `<h2>${esc(stage.label)}</h2>` + listsOf(stage.ids, saved).map((l) => {
+export function checklistHtml(name: string, saved: Saved, stages: Stage[] = PATH): string {
+  const body = stages.map((stage) => (stage.label ? `<h2>${esc(stage.label)}</h2>` : '') + listsOf(stage.ids, saved).map((l) => {
     const done = saved[l.id]?.done ?? [];
     const rows = l.items.map((i) => {
       const m = saved[l.id]?.extra.meta[i.id] ?? {};
