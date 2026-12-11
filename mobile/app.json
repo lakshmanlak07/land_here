@@ -35,7 +35,20 @@
       "expo-iap",
       "expo-font",
       "expo-notifications",
-      ["expo-image-picker", { "cameraPermission": "LandHere uses the camera to take photos of your room for your move-in log. Photos stay on your phone.", "photosPermission": "LandHere lets you add existing photos to your move-in log. Photos stay on your phone.", "microphonePermission": false }]
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "LandHere uses the camera to take photos of your room for your move-in log. Photos stay on your phone.",
+          "photosPermission": "LandHere lets you add existing photos to your move-in log. Photos stay on your phone.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "LandHere uses Face ID to unlock your document vault."
+        }
+      ]
     ]
   }
 }

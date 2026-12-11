@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { Chips, Hint, In, Out, useSaved, type Colors } from '../components/ToolUI';
@@ -17,10 +17,15 @@ export default function LifeKitScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [group, setGroup] = useSaved<LifeGroup>('lifekit:group', 'Status', LIFE_GROUPS);
+  const { tool: want } = useLocalSearchParams<{ tool?: string }>();
+  // A link from search (?tool=id) wins over the last-used tool until the student taps a chip.
+  const [linked, setLinked] = useState(true);
+  const wanted = linked ? LIFE_KIT.find((t) => t.id === want) : undefined;
+  const [savedGroup, setGroup] = useSaved<LifeGroup>('lifekit:group', 'Status', LIFE_GROUPS);
+  const group = wanted?.group ?? savedGroup;
   const tools = LIFE_KIT.filter((t) => t.group === group);
   const [id, setId] = useSaved<string>('lifekit:tool', tools[0].id, LIFE_KIT.map((t) => t.id));
-  const tool = tools.find((t) => t.id === id) ?? tools[0];
+  const tool = wanted ?? tools.find((t) => t.id === id) ?? tools[0];
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={[s.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
@@ -32,8 +37,8 @@ export default function LifeKitScreen() {
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary }}>{LIFE_KIT.length} quick tools for status, money, study, everyday life, travel, safety and career. Works offline.</Text>
-        <Chips colors={colors} opts={LIFE_GROUPS.map((g) => [g, g] as const)} value={group} onChange={(g) => { setGroup(g); setId(LIFE_KIT.find((t) => t.group === g)!.id); }} />
-        <Chips colors={colors} opts={tools.map((t) => [t.id, t.title] as const)} value={tool.id} onChange={setId} />
+        <Chips colors={colors} opts={LIFE_GROUPS.map((g) => [g, g] as const)} value={group} onChange={(g) => { setLinked(false); setGroup(g); setId(LIFE_KIT.find((t) => t.group === g)!.id); }} />
+        <Chips colors={colors} opts={tools.map((t) => [t.id, t.title] as const)} value={tool.id} onChange={(t) => { setLinked(false); setGroup(group); setId(t); }} />
         <ToolForm key={tool.id} tool={tool} colors={colors} />
       </ScrollView>
     </View>

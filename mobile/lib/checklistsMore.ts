@@ -12,6 +12,10 @@ const CAP_GAP = 'https://www.uscis.gov/working-in-the-united-states/temporary-wo
 const FTC_GOV = 'https://consumer.ftc.gov/articles/how-avoid-government-impersonation-scam';
 const GLOSSARY = 'https://www.healthcare.gov/glossary/';
 const DRIVING = 'https://studyinthestates.dhs.gov/students/study/driving-in-the-united-states';
+const VISA = 'https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html';
+const VETTING = 'https://www.state.gov/releases/office-of-the-spokesperson/2025/06/announcement-of-expanded-screening-and-vetting-for-visa-applicants/';
+/** Date the rule-change list was last reviewed. Bump it with every edit to that list: the home tile shows “new” until the student opens it. */
+export const POLICY_REVIEWED = '2026-12-08';
 const CREDIT = 'https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/';
 
 export const MORE_CHECKLISTS: Checklist[] = [
@@ -275,6 +279,106 @@ export const MORE_CHECKLISTS: Checklist[] = [
       { id: 'navratri', title: 'Navratri begins: 30 September', detail: '', kind: 'suggestion' },
       { id: 'diwali', title: 'Diwali: 29 October', detail: 'A Friday. Student associations usually hold the campus event on a nearby weekend.', kind: 'suggestion' },
       { id: 'note', title: 'Dates can differ by a day', detail: 'Calendars vary by region and time zone. Check with family or your student association. Reviewed 8 Dec 2026.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'refusal-plan', title: 'If your visa was refused', subtitle: 'What to do before you apply again',
+    items: [
+      { id: 'letter', title: 'Keep the refusal letter', detail: 'It names the section of law. For students it is usually 214(b): the officer was not convinced you qualify for the visa or that you will return home after your studies.', kind: 'suggestion', sourceUrl: VISA },
+      { id: 'notes', title: 'Write down every question and your answer, today', detail: 'You will forget the details within a week, and they show what to fix.', kind: 'suggestion' },
+      { id: 'weak', title: 'Find what was weak', detail: 'Usually one of: unclear study plan, funding that was hard to follow, weak ties to home, or nervous, memorised answers.', kind: 'suggestion' },
+      { id: 'change', title: 'Change the evidence, never the facts', detail: 'Clearer documents and clearer answers help. A different story from last time does not: officers see your earlier application.', kind: 'suggestion' },
+      { id: 'school', title: 'Tell your university', detail: 'Ask about the latest arrival date and about deferring. See “Visa running late”.', kind: 'suggestion' },
+      { id: 'reapply', title: 'Apply again when something has changed', detail: 'A new application means a new form, a new fee and a new interview. Check your embassy’s site for its process.', kind: 'suggestion', sourceUrl: VISA },
+      { id: 'practice', title: 'Practise out loud', detail: 'Interview practice → mark each answer, then repeat the ones marked “needs work”.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'social-vetting', title: 'Social media and your visa', subtitle: 'What applicants are told to do',
+    items: [
+      { id: 'public', title: 'Set your social media profiles to public', detail: 'The State Department says all applicants for F, M and J visas will be instructed to adjust the privacy settings on all of their social media profiles to “public”. (Media note, 18 June 2025.)', kind: 'official', sourceUrl: VETTING },
+      { id: 'embassy', title: 'Check your embassy’s site for appointments', detail: 'The same notice tells applicants to check the relevant embassy or consulate website for appointment availability.', kind: 'official', sourceUrl: VETTING },
+      { id: 'handles', title: 'List every username you have used in the last five years', detail: 'The DS-160 asks for them. Include accounts you no longer use.', kind: 'suggestion' },
+      { id: 'match', title: 'Check your profiles match your application', detail: 'School, degree, employer and dates should agree with your DS-160 and documents.', kind: 'suggestion' },
+      { id: 'truth', title: 'Answer truthfully; do not hide accounts', detail: 'Leaving an account off the form is a bigger problem than anything ordinary on it.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'late-visa', title: 'Visa running late', subtitle: 'If you may miss your start date',
+    items: [
+      { id: 'window', title: 'Know your entry window', detail: 'You may enter the US up to 30 days before the program start date on your I-20.', kind: 'official', sourceUrl: 'https://studyinthestates.dhs.gov/students/prepare/students-and-the-form-i-20' },
+      { id: 'tell', title: 'Tell your international office now', detail: 'Do not wait for the interview date. They decide how late you may arrive.', kind: 'suggestion' },
+      { id: 'latest', title: 'Ask for the latest arrival date in writing', detail: 'Some schools allow a week or two after classes start; many do not.', kind: 'suggestion' },
+      { id: 'email', title: 'Email template', detail: '“My visa interview is on [date] / I have not been able to book an interview. My program starts on [date]. What is the latest date I can arrive, and what are my options to defer to [next term]? My SEVIS ID is [N00…].”', kind: 'suggestion' },
+      { id: 'defer', title: 'Ask how deferral works', detail: 'A deferral needs an updated I-20 with new dates before you travel. Ask whether your scholarship and deposit carry over.', kind: 'suggestion' },
+      { id: 'expedite', title: 'Check whether you can ask for an earlier appointment', detail: 'Your embassy’s site explains its rules for urgent requests. A letter from your school with the start date helps.', kind: 'suggestion' },
+      { id: 'refunds', title: 'Note the refund deadlines', detail: 'Housing deposit, tuition, flights and insurance each have their own.', kind: 'suggestion' },
+      { id: 'visitor', title: 'Do not enter on a visitor visa to start your course', detail: 'Ask your international office before any plan that is not “arrive on F-1 with a valid I-20”.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'ds160-prep', title: 'DS-160 dry run', subtitle: 'Gather these, then the real form is quick',
+    items: [
+      { id: 'form', title: 'The form is online only', detail: 'You fill in the DS-160 on the State Department’s CEAC site. Write your answers in the notes on each line here first.', kind: 'official', sourceUrl: 'https://ceac.state.gov/genniv/' },
+      { id: 'passport', title: 'Passport details', detail: 'Number, issue and expiry dates, place of issue, exactly as printed.', kind: 'suggestion' },
+      { id: 'school', title: 'SEVIS ID and school address from your I-20', detail: 'The SEVIS ID starts with N. Copy the school name and address exactly.', kind: 'suggestion', docs: ['I-20'] },
+      { id: 'travel', title: 'Travel plan and US address', detail: 'Intended arrival date and where you will stay (dorm or first address).', kind: 'suggestion' },
+      { id: 'history', title: 'Earlier US travel, visas and refusals', detail: 'Dates of past visits, old visa numbers, and any refusal, including for other visa types.', kind: 'suggestion' },
+      { id: 'family', title: 'Family details', detail: 'Parents’ full names and dates of birth, and any close relatives in the US.', kind: 'suggestion' },
+      { id: 'study-work', title: 'Education and work history', detail: 'Every school after age 11 or so and every employer, with addresses, dates and a contact number.', kind: 'suggestion' },
+      { id: 'social', title: 'Social media usernames for the last five years', detail: 'See “Social media and your visa”.', kind: 'suggestion' },
+      { id: 'funds', title: 'Who is paying', detail: 'Sponsor names, relationship and address. Try the Financial proof tool.', kind: 'suggestion' },
+      { id: 'photo', title: 'A recent photo that meets the rules', detail: 'The embassy’s site lists the size and background requirements.', kind: 'suggestion' },
+      { id: 'save', title: 'Save your Application ID and save often', detail: 'The form logs you out when idle. Note the Application ID and your security answer as soon as you start.', kind: 'suggestion' },
+      { id: 'truth', title: 'Check every answer against your documents', detail: 'A mismatch between the form and what you say at the interview is the most avoidable problem.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'plan-b', title: 'Plan B: work routes elsewhere', subtitle: 'Official pages only', info: true,
+    items: [
+      { id: 'how', title: 'What this list is', detail: 'Two post-study work routes LandHere has checked, each for people who studied in that country. Read the government page itself: rules and lengths change.', kind: 'suggestion' },
+      { id: 'uk', title: 'United Kingdom: Graduate visa', detail: 'Lets you stay and work after completing an eligible UK course. The length changes for applications made from 1 January 2027; the page gives both.', kind: 'official', sourceUrl: 'https://www.gov.uk/graduate-visa' },
+      { id: 'canada', title: 'Canada: post-graduation work permit', detail: 'An open work permit for graduates of eligible Canadian programs. The page lists who qualifies and the fee.', kind: 'official', sourceUrl: 'https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/work/after-graduation.html' },
+      { id: 'others', title: 'Other countries', detail: 'LandHere has not reviewed them. Use only the government’s own immigration site, not an agent’s summary.', kind: 'suggestion' },
+      { id: 'us-first', title: 'Still in the US?', detail: 'See “H-1B season and cap-gap” and the Status tools before you decide.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'tax-packet', title: 'Form 8843 packet', subtitle: 'Collect, sign, post',
+    items: [
+      { id: 'form', title: 'Download this year’s Form 8843', detail: 'One form for each person, including family members on F-2.', kind: 'official', sourceUrl: 'https://www.irs.gov/forms-pubs/about-form-8843' },
+      { id: 'you', title: 'Your details', detail: 'Passport number, visa type, the dates you entered the US, and the days you were present in each of the last three years. Write them in the notes here.', kind: 'suggestion', docs: ['Passport', 'I-94 travel history', 'I-20'] },
+      { id: 'school', title: 'School details', detail: 'Name, address and phone of your university, and of the director of your program (usually your international office).', kind: 'suggestion' },
+      { id: 'sign', title: 'Sign and date it', detail: 'An unsigned form does not count.', kind: 'suggestion' },
+      { id: 'attach', title: 'Filing a 1040-NR? Attach the 8843 to it', detail: 'Send both to the address in your tax return instructions.', kind: 'official', sourceUrl: 'https://www.irs.gov/pub/irs-pdf/f8843.pdf' },
+      { id: 'mail', title: 'No tax return? Post the 8843 by itself', detail: 'Department of the Treasury, Internal Revenue Service Center, Austin, TX 73301-0215. Confirm the address on this year’s form before you post. (Checked 8 Dec 2026.)', kind: 'official', sourceUrl: 'https://www.irs.gov/pub/irs-pdf/f8843.pdf' },
+      { id: 'copy', title: 'Keep a copy and proof of posting', detail: 'Scan the signed form. You may need it for future visa or tax questions.', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'senior-questions', title: 'Questions for seniors', subtitle: 'Write their answers in the notes',
+    items: [
+      { id: 'pack', group: 'Before you fly', title: 'What did you bring that you did not need, and what did you miss?', detail: '', kind: 'suggestion' },
+      { id: 'area', group: 'Before you fly', title: 'Which areas near campus are good to live in, and which to avoid?', detail: '', kind: 'suggestion' },
+      { id: 'phone', group: 'Before you fly', title: 'Which phone network works on campus?', detail: '', kind: 'suggestion' },
+      { id: 'bank', group: 'First month', title: 'Which bank was easiest for a new student?', detail: '', kind: 'suggestion' },
+      { id: 'food', group: 'First month', title: 'Where do you buy groceries from home?', detail: '', kind: 'suggestion' },
+      { id: 'cost', group: 'First month', title: 'What does a normal month really cost you?', detail: '', kind: 'suggestion' },
+      { id: 'courses', group: 'Courses', title: 'Which first-term courses are heavier than they look?', detail: '', kind: 'suggestion' },
+      { id: 'prof', group: 'Courses', title: 'Which professors take on students for research or assistantships?', detail: '', kind: 'suggestion' },
+      { id: 'job', group: 'Jobs', title: 'How did you find your on-campus job?', detail: '', kind: 'suggestion' },
+      { id: 'intern', group: 'Jobs', title: 'When did you start applying for internships, and what would you do earlier?', detail: '', kind: 'suggestion' },
+    ],
+  },
+  {
+    id: 'arrival-sheet', title: 'Arrival sheet for family', subtitle: 'Fill the notes, then tap PDF to send it',
+    items: [
+      { id: 'flights', title: 'Flight numbers and times', detail: 'Every leg, with the local landing time.', kind: 'suggestion' },
+      { id: 'pickup', title: 'How you get from the airport', detail: 'Shuttle, pickup name and number, or the bus and train route.', kind: 'suggestion' },
+      { id: 'address', title: 'Where you sleep the first night', detail: 'Full address with ZIP code.', kind: 'suggestion' },
+      { id: 'numbers', title: 'How to reach you', detail: 'Your home number while roaming, messaging app, and your US number once you have it.', kind: 'suggestion' },
+      { id: 'school', title: 'University emergency contact', detail: 'International office and campus police numbers.', kind: 'suggestion' },
+      { id: 'checkin', title: 'When you will message', detail: 'For example: on landing, after immigration, and on reaching your room. Agree what family does if they hear nothing.', kind: 'suggestion' },
     ],
   },
 ];

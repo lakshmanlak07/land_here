@@ -243,7 +243,32 @@ const STUDY_MORE: LifeTool[] = [
     run: (v) => { const k = ['copy', 'share', 'reuse', 'ai'].filter((x) => v[x] === 'yes').length; return out(k, k ? 'Ask your instructor first' : 'You’re fine', [k ? 'Penalties can include failing the course or suspension, which can affect your status.' : 'When unsure, cite it or ask.'], k ? 'bad' : 'good'); } },
 ];
 
-export const LIFE_KIT: LifeTool[] = [...STATUS, ...MONEY, ...MONEY_MORE, ...STUDY, ...STUDY_MORE, ...LIFE, ...TRAVEL, ...SAFETY, ...CAREER];
+const MONEY_PLAN: LifeTool[] = [
+  { id: 'fundsProof', group: 'Money', title: 'Financial proof for your visa', fields: [num('savings', 'Family savings ($)', '0'), num('loan', 'Sanctioned education loan ($)', '0'), num('scholarship', 'Scholarship or assistantship ($)', '0'), num('other', 'Other sponsors ($)', '0'), num('need', 'First-year amount on your I-20 ($)')],
+    note: 'Carry a document for every line: bank statements, loan sanction letter, award letter, sponsor affidavit.',
+    run: (v) => { const xs = ['savings', 'loan', 'scholarship', 'other'].map((k) => n(v[k])); const need = n(v.need); if (!nonneg(...xs) || !pos(need)) return null; const have = xs.reduce((a, b) => a + b, 0); const g = r2(have - need); return out(g, g >= 0 ? `${$(g)} above the I-20 amount` : `${$(-g)} short`, [`You can show ${$(have)} against ${$(need)}.`], g >= 0 ? 'good' : 'bad'); } },
+  { id: 'loanTranches', group: 'Money', title: 'Loan disbursements so far', fields: [{ key: 'amounts', label: 'Each disbursement in USD, comma separated', kind: 'text' }, { key: 'rates', label: 'Rate on each day (home currency per $1), same order', kind: 'text' }],
+    run: (v) => { const a = list(v.amounts).filter((x) => x > 0), r = list(v.rates).filter((x) => x > 0); if (!a.length || a.length !== r.length) return null; const usd = a.reduce((x, y) => x + y, 0); const home = a.reduce((x, y, i) => x + y * r[i], 0); return out(Math.round(home), `${plain(home)} borrowed in home currency`, [`${$(usd)} disbursed at an average rate of ${r2(home / usd)}.`]); } },
+  { id: 'rateLog', group: 'Money', title: 'Exchange-rate watch', fields: [{ key: 'seen', label: 'Rates you have seen (home currency per $1), comma separated', kind: 'text' }, num('target', 'Rate you are waiting for')],
+    note: 'Lower is better when you are buying dollars. Nobody can predict rates; do not delay a tuition deadline for one.',
+    run: (v) => { const s = list(v.seen).filter((x) => x > 0), t = n(v.target); if (!s.length || !pos(t)) return null; const best = Math.min(...s), last = s[s.length - 1]; return out(best, last <= t ? 'Target reached' : `${r2(last - t)} above your target`, [`Best so far ${best}, latest ${last}.`], last <= t ? 'good' : undefined); } },
+  { id: 'settleUp', group: 'Money', title: 'Roommates: who owes whom', fields: [{ key: 'paid', label: 'What each person paid this month, comma separated', kind: 'text' }],
+    note: 'Person 1 is the first number you typed.',
+    run: (v) => { const p = list(v.paid).filter((x) => x >= 0); if (p.length < 2) return null; const share = p.reduce((a, b) => a + b, 0) / p.length; return out(r2(share), `${$(share)} each`, p.map((x, i) => { const d = r2(x - share); return `Person ${i + 1} ${d > 0 ? `gets back ${$(d)}` : d < 0 ? `pays ${$(-d)}` : 'is even'}.`; })); } },
+  { id: 'cashFlow', group: 'Money', title: 'Semester cash flow', fields: [num('start', 'Money you start with ($)'), num('income', 'Income per month ($)', '0'), num('costs', 'Living costs per month ($)'), num('tuition', 'Tuition bill ($)', '0'), num('tuitionMonth', 'Month the bill is due (1 = first month)', '1'), num('months', 'Months to plan', '5')],
+    run: (v) => { const s = n(v.start), i = n(v.income), c = n(v.costs), t = n(v.tuition), tm = n(v.tuitionMonth), m = n(v.months); if (!nonneg(s, i, t) || !pos(c, tm, m) || !Number.isInteger(m) || !Number.isInteger(tm) || m > 24) return null; let bal = s, low = s, lowAt = 0, short = 0; for (let k = 1; k <= m; k++) { bal += i - c - (k === tm ? t : 0); if (bal < low) { low = bal; lowAt = k; } if (bal < 0 && !short) short = k; } return out(r2(bal), short ? `You run short in month ${short}` : `${$(bal)} left after ${m} months`, [`Lowest point: ${low < 0 ? '-' : ''}${$(Math.abs(low))}${lowAt ? ` in month ${lowAt}` : ' at the start'}.`], short ? 'bad' : low < c ? 'warn' : 'good'); } },
+];
+
+const CAREER_MORE: LifeTool[] = [
+  { id: 'offerCompare', group: 'Career', title: 'Compare two job offers', fields: [num('salaryA', 'Offer A salary ($/year)'), num('costA', 'City A living costs ($/month)'), yn('sponsorA', 'A says it will sponsor a work visa?'), num('salaryB', 'Offer B salary ($/year)'), num('costB', 'City B living costs ($/month)'), yn('sponsorB', 'B says it will sponsor a work visa?')],
+    note: 'Before tax, using your own cost estimates. Get any sponsorship promise in writing.',
+    run: (v) => { const sa = n(v.salaryA), ca = n(v.costA), sb = n(v.salaryB), cb = n(v.costB); if (!pos(sa, ca, sb, cb)) return null; const a = sa - ca * 12, b = sb - cb * 12; const d = Math.round(a - b); const lines = [`A leaves ${$(a)} a year, B leaves ${$(b)}.`]; if (v.sponsorA !== v.sponsorB) lines.push(`Only ${v.sponsorA === 'yes' ? 'A' : 'B'} offers sponsorship, which can matter more than the money.`); return out(d, d === 0 ? 'Same after costs' : `${d > 0 ? 'A' : 'B'} leaves ${$(Math.abs(d))} more a year`, lines); } },
+  { id: 'jobPace', group: 'Career', title: 'Job search pace on OPT', fields: [num('days', 'Unemployment days you have left'), num('perOffer', 'Applications you expect per offer', '100')],
+    note: 'Aims for an offer by the halfway point, leaving the rest for interviews and a start date. Your own numbers; nothing here is a prediction.',
+    run: (v) => { const d = n(v.days), a = n(v.perOffer); if (!pos(d, a) || d > 150) return null; const weeks = Math.max(1, Math.floor(d / 14)); const per = Math.ceil(a / weeks); return out(per, `${per} applications a week`, [`${weeks} week${weeks === 1 ? '' : 's'} to the halfway point.`], per > 40 ? 'warn' : undefined); } },
+];
+
+export const LIFE_KIT: LifeTool[] = [...STATUS, ...MONEY, ...MONEY_MORE, ...MONEY_PLAN, ...STUDY, ...STUDY_MORE, ...LIFE, ...TRAVEL, ...SAFETY, ...CAREER, ...CAREER_MORE];
 export const LIFE_GROUPS: LifeGroup[] = ['Status', 'Money', 'Study', 'Life', 'Travel', 'Safety', 'Career'];
 const BY_ID: Record<string, LifeTool> = Object.fromEntries(LIFE_KIT.map((t) => [t.id, t]));
 /** Runs a tool by id. Unknown ids, bad input or an internal error all return null, never throw. */

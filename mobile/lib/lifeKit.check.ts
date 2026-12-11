@@ -7,11 +7,11 @@ const check = (n: string, f: () => void) => { try { f(); console.log(`  ok  ${n}
 const ctx = { today: '2026-11-03' };
 const v = (id: string, x: Record<string, string>) => runLife(id, x, ctx)?.value;
 const near = (a: number | undefined, b: number, tol = 0.01) => assert.ok(a !== undefined && Math.abs(a - b) <= tol, `${a} != ${b}`);
-console.log('\nLife kit (73 tools)');
+console.log('\nLife kit (80 tools)');
 
-check('registry: 73 tools, unique ids, labelled fields, garbage rejected, defaults never throw', () => {
-  assert.equal(LIFE_KIT.length, 73);
-  assert.equal(new Set(LIFE_KIT.map((t) => t.id)).size, 73);
+check('registry: 80 tools, unique ids, labelled fields, garbage rejected, defaults never throw', () => {
+  assert.equal(LIFE_KIT.length, 80);
+  assert.equal(new Set(LIFE_KIT.map((t) => t.id)).size, 80);
   for (const t of LIFE_KIT) {
     assert.ok(t.title && t.group && t.fields.length, t.id);
     assert.doesNotThrow(() => runLife(t.id, Object.fromEntries(t.fields.map((f) => [f.key, f.default ?? ''])), ctx), t.id);
@@ -120,6 +120,19 @@ check('money abroad', () => {
   near(v('evenSplit', { rent: '2000', utilities: '100', people: '3' }), 700);
   near(v('taxForms', { income: 'yes' }), 2);
   near(v('taxForms', { income: 'no' }), 1);
+});
+check('visa money, loans, roommates, offers', () => {
+  near(v('fundsProof', { savings: '20000', loan: '30000', scholarship: '5000', other: '0', need: '60000' }), -5000);
+  near(v('loanTranches', { amounts: '10000, 5000', rates: '84, 87' }), 1275000);
+  assert.equal(v('loanTranches', { amounts: '10000, 5000', rates: '84' }), undefined);
+  near(v('rateLog', { seen: '86, 84.5, 85', target: '85' }), 84.5);
+  assert.equal(runLife('rateLog', { seen: '86, 84.5, 85', target: '85' }, ctx)!.big, 'Target reached');
+  near(v('settleUp', { paid: '300, 0, 150' }), 150);
+  assert.deepEqual(runLife('settleUp', { paid: '300, 0, 150' }, ctx)!.lines, ['Person 1 gets back $150.00.', 'Person 2 pays $150.00.', 'Person 3 is even.']);
+  near(v('cashFlow', { start: '5000', income: '800', costs: '1500', tuition: '3000', tuitionMonth: '2', months: '4' }), -800);
+  assert.equal(runLife('cashFlow', { start: '5000', income: '800', costs: '1500', tuition: '3000', tuitionMonth: '2', months: '4' }, ctx)!.big, 'You run short in month 3');
+  near(v('offerCompare', { salaryA: '90000', costA: '3000', sponsorA: 'no', salaryB: '80000', costB: '2000', sponsorB: 'yes' }), -2000);
+  near(v('jobPace', { days: '70', perOffer: '100' }), 20);
 });
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log('\nAll life kit checks passed.\n');

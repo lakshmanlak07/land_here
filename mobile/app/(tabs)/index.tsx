@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
   RefreshControl,
@@ -6,7 +7,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { POLICY_REVIEWED } from '../../lib/checklistsMore';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../lib/store';
@@ -61,6 +63,13 @@ const TILE_GRADS: Record<string, readonly [string, string, string]> = {
   'job-tracker': ['#0369A1', '#075985', '#0C4A6E'],
   policy: ['#1D4ED8', '#1E40AF', '#1E3A8A'],
   syllabus: ['#4D7C0F', '#3F6212', '#365314'],
+  contacts: ['#0369A1', '#075985', '#0C4A6E'],
+  slots: ['#1D4ED8', '#1E40AF', '#1E3A8A'],
+  timeline: ['#1D4ED8', '#1E40AF', '#1E3A8A'],
+  search: ['#4D7C0F', '#3F6212', '#365314'],
+  vault: ['#0369A1', '#075985', '#0C4A6E'],
+  backup: ['#4D7C0F', '#3F6212', '#365314'],
+  'job-practice': ['#0369A1', '#075985', '#0C4A6E'],
   'move-in': ['#0369A1', '#075985', '#0C4A6E'],
 };
 
@@ -154,6 +163,14 @@ export default function HomeScreen() {
     return flat.find((st) => !completedIds[st.id]) ?? null;
   }, [journey, completedIds, user?.stage]);
 
+  // Starts as seen so the badge never flashes before storage is read.
+  const [policySeen, setPolicySeen] = useState(POLICY_REVIEWED);
+  const policyKey = `policy-seen:${user?.id ?? 'guest'}`;
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    AsyncStorage.getItem(policyKey).then((raw) => { if (!alive) return; try { const v = raw ? JSON.parse(raw) : ''; setPolicySeen(typeof v === 'string' ? v : ''); } catch { setPolicySeen(''); } }).catch(() => {});
+    return () => { alive = false; };
+  }, [policyKey]));
   const destCode = user?.destination_country_code ?? '';
   const displayName = user?.full_name?.trim().split(' ')[0] ?? '';
   const initial = (user?.full_name?.trim()?.[0] ?? user?.email?.[0] ?? '?').toUpperCase();
@@ -178,7 +195,14 @@ export default function HomeScreen() {
     { key: 'documents', title: 'Document expiry', subtitle: 'Passport, visa, I-20 dates', icon: 'document-lock-outline', onPress: () => router.push('/documents' as Href) },
     { key: 'scholarship-tracker', title: 'My scholarships', subtitle: 'Deadlines and status', icon: 'list-outline', onPress: () => router.push('/scholarship-tracker' as Href) },
     { key: 'job-tracker', title: 'My job applications', subtitle: 'Deadlines and status', icon: 'briefcase-outline', onPress: () => router.push('/scholarship-tracker?kind=jobs' as Href) },
-    { key: 'policy', title: 'Rule changes', subtitle: 'D/S, CPT, H-1B: what changed', icon: 'newspaper-outline', onPress: () => router.push('/checklist/policy-updates' as Href) },
+    { key: 'policy', title: 'Rule changes', subtitle: policySeen < POLICY_REVIEWED ? 'NEW · updated, tap to see' : 'D/S, CPT, H-1B: what changed', icon: 'newspaper-outline', onPress: () => router.push('/checklist/policy-updates' as Href) },
+    { key: 'timeline', title: 'My timeline', subtitle: 'Every date you saved, in order', icon: 'calendar-outline', onPress: () => router.push('/timeline' as Href) },
+    { key: 'search', title: 'Search', subtitle: 'Guides, lists and tools', icon: 'search-outline', onPress: () => router.push('/search' as Href) },
+    { key: 'slots', title: 'Visa slot hunt', subtitle: 'Consulates and dates you saw', icon: 'hourglass-outline', onPress: () => router.push('/scholarship-tracker?kind=slots' as Href) },
+    { key: 'contacts', title: 'My network', subtitle: 'Who to follow up with', icon: 'people-outline', onPress: () => router.push('/scholarship-tracker?kind=contacts' as Href) },
+    { key: 'job-practice', title: 'Job interview practice', subtitle: 'Behavioural questions', icon: 'chatbubbles-outline', onPress: () => router.push('/visa-practice?kind=jobs' as Href) },
+    { key: 'vault', title: 'Document vault', subtitle: 'Scans behind your phone lock', icon: 'lock-closed-outline', onPress: () => router.push('/move-in-log?kind=vault' as Href) },
+    { key: 'backup', title: 'Backup and restore', subtitle: 'Move your data to a new phone', icon: 'cloud-download-outline', onPress: () => router.push('/backup' as Href) },
     { key: 'syllabus', title: 'Import syllabus dates', subtitle: 'Paste it, get reminders', icon: 'clipboard-outline', onPress: () => router.push('/syllabus-import' as Href) },
     { key: 'move-in', title: 'Move-in photo log', subtitle: 'Dated photos, one PDF', icon: 'camera-outline', onPress: () => router.push('/move-in-log' as Href) },
     { key: 'lifekit', title: 'Life kit', subtitle: 'OPT dates, money, scams, study + more', icon: 'apps-outline', onPress: () => router.push('/life-kit' as Href) },
@@ -210,6 +234,10 @@ export default function HomeScreen() {
       case 'job-tracker': return user?.wants_to_work === true;
       case 'policy': return concerns.includes('visa');
       case 'move-in': return concerns.includes('housing');
+      case 'slots': return concerns.includes('visa');
+      case 'timeline': return concerns.includes('visa');
+      case 'contacts': return user?.wants_to_work === true;
+      case 'job-practice': return user?.wants_to_work === true;
       case 'scholarships': return user?.wants_scholarships === true;
       case 'status': return concerns.includes('visa');
       case 'taxes': return user?.wants_to_work === true;

@@ -14,6 +14,7 @@ import { useSavedState } from '../../lib/useSavedState';
 import { useGameStore } from '../../lib/gameStore';
 import { dayOf, daysUntil, XP_PER_TASK } from '../../lib/gamify';
 import { remindDue } from '../../lib/reminders';
+import { POLICY_REVIEWED } from '../../lib/checklistsMore';
 import { checklistHtml, shareText, CHECKLIST_BY_ID, grouped, NO_EXTRA, progress, sanitizeExtra, withCustom, type TaskMeta } from '../../lib/checklists';
 
 const FIELDS: { key: keyof TaskMeta; label: string; placeholder: string }[] = [
@@ -51,6 +52,9 @@ export default function ChecklistScreen() {
     }).catch(() => {});
     return () => { alive = false; };
   }, [key]);
+
+  // Clears the home tile's "new" badge for this review of the rule changes.
+  useEffect(() => { if (id === 'policy-updates') AsyncStorage.setItem(`policy-seen:${userId}`, JSON.stringify(POLICY_REVIEWED)).catch(() => {}); }, [id, userId]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const header = (title: string) => (

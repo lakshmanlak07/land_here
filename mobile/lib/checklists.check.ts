@@ -1,7 +1,8 @@
 /** node --experimental-strip-types lib/checklists.check.ts */
 import assert from 'node:assert/strict';
 import { checklistHtml, costLeft, CHECKLISTS, CHECKLIST_BY_ID, grouped, nextTask, NO_EXTRA, overall, PATH, progress, sanitizeExtra, shareText, withCustom, type Saved } from './checklists.ts';
-import { practiceOrder, QUESTIONS } from './visaPractice.ts';
+import { JOB_QUESTIONS, practiceOrder, QUESTIONS, readiness, sanitizeRatings } from './visaPractice.ts';
+import { trackerOf } from './scholarshipTracker.ts';
 import { localLinks, NATIONAL, siteHost, universityLinks } from './resources.ts';
 
 let failures = 0;
@@ -30,6 +31,16 @@ check('UK and Canada lists come from the verified seed; one list can be shared o
   assert.ok(!t.includes('BEFORE ARRIVAL'));
   const h = checklistHtml('Asha', saved, only);
   assert.ok(h.includes('Roommate agreement (1/9)') && !h.includes('<h2>'));
+});
+check('practice readiness counts unrated questions against you; trackers fall back safely', () => {
+  assert.equal(new Set(JOB_QUESTIONS.map((q) => q.id)).size, JOB_QUESTIONS.length);
+  const r = readiness(QUESTIONS, sanitizeRatings({ [QUESTIONS[0].id]: 'ok', [QUESTIONS[1].id]: 'work', [QUESTIONS[2].id]: 'junk', x: 1 }));
+  assert.deepEqual([r.rated, r.ok, r.weak.length], [2, 1, 1]);
+  assert.equal(r.pct, Math.round(100 / QUESTIONS.length));
+  assert.deepEqual(sanitizeRatings('junk'), {});
+  assert.equal(trackerOf('slots').key, 'visa-slots');
+  assert.equal(trackerOf('__proto__').key, 'scholarships');
+  assert.equal(trackerOf(undefined).key, 'scholarships');
 });
 check('progress ignores unknown and duplicate ticks', () => {
   const c = CHECKLIST_BY_ID['first-30-days'];

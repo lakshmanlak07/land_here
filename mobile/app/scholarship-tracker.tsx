@@ -7,7 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { useSavedState } from '../lib/useSavedState';
 import { isValidDate } from '../lib/docExpiry';
-import { JOB_STAGES, safeUrl, sortScholarships, STAGES, type ScholarshipStage, type TrackedScholarship } from '../lib/scholarshipTracker';
+import { E_VERIFY_SEARCH, safeUrl, sortScholarships, trackerOf, type ScholarshipStage, type TrackedScholarship } from '../lib/scholarshipTracker';
 
 const valid = (raw: unknown): TrackedScholarship[] =>
   Array.isArray(raw) ? raw.filter((d): d is TrackedScholarship => !!d && typeof d === 'object' && typeof (d as TrackedScholarship).id === 'string' && typeof (d as TrackedScholarship).name === 'string') : [];
@@ -17,15 +17,16 @@ export default function ScholarshipTrackerScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  // ?kind=jobs turns this screen into the job-application tracker (own saved list, job wording).
-  const jobs = useLocalSearchParams<{ kind?: string }>().kind === 'jobs';
-  const [items, setItems] = useSavedState<TrackedScholarship[]>(jobs ? 'jobs' : 'scholarships', [], valid);
+  // ?kind=jobs|contacts|slots reuses this screen with its own saved list and wording (lib/scholarshipTracker.ts).
+  const t = trackerOf(useLocalSearchParams<{ kind?: string }>().kind);
+  const jobs = t.key === 'jobs';
+  const [items, setItems] = useSavedState<TrackedScholarship[]>(t.key, [], valid);
   const [name, setName] = useState(''); const [deadline, setDeadline] = useState(''); const [url, setUrl] = useState('');
   const [err, setErr] = useState<string | null>(null);
 
   const add = () => {
     if (!name.trim()) return setErr('Give it a name.');
-    if (!isValidDate(deadline)) return setErr('Deadline must be YYYY-MM-DD with a real date.');
+    if (!isValidDate(deadline)) return setErr('The date must be YYYY-MM-DD with a real date.');
     if (url.trim() && !safeUrl(url)) return setErr('Link must start with https://');
     setErr(null);
     setItems([...items, { id: `${Date.now()}`, name: name.trim().slice(0, 120), deadline, url: safeUrl(url) ?? undefined, stage: 'researching' }]);
@@ -41,16 +42,17 @@ export default function ScholarshipTrackerScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={[st.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back"><Ionicons name="chevron-back" size={22} color={colors.textPrimary} /></Pressable>
-        <Text style={[st.title, { color: colors.textPrimary }]}>{jobs ? 'My job applications' : 'My scholarships'}</Text>
+        <Text style={[st.title, { color: colors.textPrimary }]}>{t.title}</Text>
         <View style={{ width: 22 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: colors.textSecondary }}>{jobs ? 'Track the jobs and internships you’re applying for, nearest deadline first. Check your work authorization before you accept an offer.' : 'Track the scholarships you’re applying for, nearest deadline first.'}</Text>
-        {input(name, setName, jobs ? 'Employer and role' : 'Scholarship name', jobs ? 'Employer and role' : 'Scholarship name')}
-        {input(deadline, (v) => setDeadline(v.trim()), 'Deadline YYYY-MM-DD', 'Deadline')}
+        <Text style={{ color: colors.textSecondary }}>{t.intro}</Text>
+        {jobs ? <Pressable onPress={() => Linking.openURL(E_VERIFY_SEARCH).catch(() => {})} accessibilityRole="link"><Text style={{ color: colors.primary }}>Official: check an employer is enrolled in E-Verify (needed for STEM OPT)</Text></Pressable> : null}
+        {input(name, setName, t.name, t.name)}
+        {input(deadline, (v) => setDeadline(v.trim()), t.date, t.date)}
         {input(url, setUrl, 'Link (optional, https://...)', 'Link')}
         {err ? <Text style={{ color: colors.danger }}>{err}</Text> : null}
-        <Pressable onPress={add} style={[st.btn, { backgroundColor: colors.primary }]} accessibilityRole="button"><Text style={st.btnText}>{jobs ? 'Add application' : 'Add scholarship'}</Text></Pressable>
+        <Pressable onPress={add} style={[st.btn, { backgroundColor: colors.primary }]} accessibilityRole="button"><Text style={st.btnText}>{t.add}</Text></Pressable>
         {sortScholarships(items, today()).map(({ item, daysLeft, open, overdue }) => (
           <Card key={item.id}>
             <View style={st.rowBetween}>
@@ -61,13 +63,19 @@ export default function ScholarshipTrackerScreen() {
               {item.deadline}{open && daysLeft !== null ? ` · ${daysLeft < 0 ? `${-daysLeft} days overdue` : `${daysLeft} days left`}` : ''}
             </Text>
             <View style={st.chips}>
-              {(jobs ? JOB_STAGES : STAGES).map((s) => (
+              {t.stages.map((s) => (
                 <Pressable key={s.value} onPress={() => setStage(item.id, s.value)} accessibilityRole="button" accessibilityState={{ selected: item.stage === s.value }}
                   style={[st.chip, { borderColor: item.stage === s.value ? colors.primary : colors.border }]}>
                   <Text style={{ color: item.stage === s.value ? colors.primary : colors.textSecondary, fontSize: 12 }}>{s.label}</Text>
                 </Pressable>
               ))}
             </View>
+            {jobs ? (
+              <Pressable onPress={() => setItems(items.map((i) => (i.id === item.id ? { ...i, everify: !i.everify } : i)))} accessibilityRole="checkbox" accessibilityState={{ checked: !!item.everify }} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
+                <Ionicons name={item.everify ? 'checkbox' : 'square-outline'} size={18} color={item.everify ? colors.success : colors.textTertiary} />
+                <Text style={{ color: colors.textSecondary }}>I checked: employer is in E-Verify</Text>
+              </Pressable>
+            ) : null}
             {item.url ? <Pressable onPress={() => Linking.openURL(item.url!).catch(() => {})} accessibilityRole="link"><Text style={{ color: colors.primary }}>Open link</Text></Pressable> : null}
           </Card>
         ))}

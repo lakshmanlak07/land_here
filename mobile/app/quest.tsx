@@ -18,8 +18,8 @@ import { disableReminders, enableReminders, remindersOn } from '../lib/reminders
 import { getCountryName } from '../constants/countries';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
-const ON_PATH = new Set([...PATH.flatMap((p) => p.ids), 'my-tasks']);
-const SIDE = CHECKLISTS.filter((c) => !ON_PATH.has(c.id));
+/** Destinations with their own verified step list (lib/checklistsCorridors.ts); everyone else gets the US path. */
+const CORRIDOR: Record<string, { label: string; id: string }> = { UK: { label: 'Your UK Student visa steps', id: 'uk-student' }, GB: { label: 'Your UK Student visa steps', id: 'uk-student' }, CA: { label: 'Your Canada study permit steps', id: 'ca-student' } };
 const GOAL_OPTS = GOALS.map((g) => [String(g), `${g} a day`] as const);
 const ZIGZAG = [0, 44, 88, 44];
 
@@ -58,7 +58,10 @@ export default function QuestScreen() {
   const have = earned(game, today);
   const landIn = arrival ? daysUntil(arrival, today) : null;
   const landed = landIn !== null && landIn <= 0;
-  const order = [...(landed ? [...PATH[1].ids, ...PATH[0].ids] : PATH.flatMap((p) => p.ids)), 'my-tasks'];
+  const corridor = Object.hasOwn(CORRIDOR, user?.destination_country_code ?? '') ? CORRIDOR[user!.destination_country_code!] : null;
+  const stages: { stage: string; label: string; ids: string[] }[] = corridor ? [{ stage: 'corridor', label: corridor.label, ids: [corridor.id] }] : landed ? [PATH[1], PATH[0]] : PATH;
+  const order = [...stages.flatMap((p) => p.ids), 'my-tasks'];
+  const side = CHECKLISTS.filter((c) => !order.includes(c.id));
   const next = nextTask(order, saved);
   const all = overall(order, saved);
 
@@ -71,14 +74,14 @@ export default function QuestScreen() {
 
   const open = (id: string) => router.push(`/checklist/${id}` as Href);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
-  const share = () => { Share.share({ message: shareText(firstName, saved) }).catch(() => {}); };
+  const share = () => { Share.share({ message: shareText(firstName, saved, corridor ? stages : PATH) }).catch(() => {}); };
   const cost = costLeft(order, saved);
   const destName = user?.destination_country_code ? getCountryName(user.destination_country_code) : '';
   const heading = [destName && `To ${destName}`, campus.trim()].filter(Boolean).join(' · ');
   const download = async () => {
     setNote('');
     try {
-      const { uri } = await Print.printToFileAsync({ html: checklistHtml(firstName, saved) });
+      const { uri } = await Print.printToFileAsync({ html: checklistHtml(firstName, saved, corridor ? stages : PATH) });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Save your checklist' });
       else setNote('Saving files is not available on this device. Use Share with family instead.');
     } catch { setNote('Could not create the PDF. Use Share with family instead.'); }
@@ -184,7 +187,7 @@ export default function QuestScreen() {
         <Text style={{ color: colors.textSecondary }}>Overall: {all.done} of {all.total} tasks ({all.pct}%)</Text>
         {cost.tasks ? <Text style={{ color: colors.textSecondary }}>Your cost estimates still to pay: {cost.total.toLocaleString('en-US')} across {cost.tasks} task{cost.tasks === 1 ? '' : 's'} (your own numbers, in the currency you typed).</Text> : null}
         {row('business-outline', campus.trim() || 'My university and city', campus.trim() ? 'International office, housing, health, local places' : 'Add your university for its resources and local places', () => router.push('/my-campus' as Href))}
-        {(landed ? [PATH[1], PATH[0]] : PATH).map((stage) => {
+        {stages.map((stage) => {
           const o = overall(stage.ids, saved);
           return (
             <View key={stage.stage} style={{ gap: 12 }}>
@@ -194,7 +197,8 @@ export default function QuestScreen() {
           );
         })}
         {row('create-outline', 'My tasks', 'Your own to-dos, with deadlines', () => open('my-tasks'))}
-        {user?.destination_country_code && user.destination_country_code !== 'US'
+        {corridor ? <Text style={{ color: colors.textSecondary }}>Your path follows the official steps for {destName}. The US (F-1) lists are still under the guides below; skip the ones that do not apply.</Text> : null}
+        {user?.destination_country_code && user.destination_country_code !== 'US' && !corridor
           ? <Text style={{ color: colors.textSecondary }}>These lists are written for the US (F-1). Your steps for {getCountryName(user.destination_country_code)} are under Visa steps below.</Text> : null}
         {row('compass-outline', 'Visa steps for your country', 'Official steps for your route; ticks earn XP too', () => router.push('/(tabs)/journey'))}
 
@@ -231,7 +235,7 @@ export default function QuestScreen() {
         {row('wallet-outline', 'Budget planner', 'Income, costs and how long your money lasts', () => router.push('/student-tools' as Href))}
         {row('calendar-outline', 'I-20 deadlines', 'Official dates worked out from your program start', () => router.push('/deadlines' as Href))}
         {row('trophy-outline', 'Find your university', 'Scores, costs and the official site', () => router.push('/(tabs)/rankings'))}
-        {SIDE.map((c) => row(c.info ? 'information-circle-outline' : 'list-outline', c.title, c.subtitle, () => open(c.id)))}
+        {side.map((c) => row(c.info ? 'information-circle-outline' : 'list-outline', c.title, c.subtitle, () => open(c.id)))}
         <Text style={{ color: colors.textTertiary, fontSize: 12 }}>Checklists are stored on this phone and work offline. General information, not legal advice.</Text>
       </ScrollView>
     </View>
