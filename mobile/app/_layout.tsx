@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
 import {
@@ -17,6 +17,7 @@ import { SplashScreen } from '../components/SplashScreen';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Celebration } from '../components/Celebration';
 import { useGameStore } from '../lib/gameStore';
+import { backgroundSync } from '../lib/sync';
 
 // Created in lib/queryClient.ts so the auth store can reset it on sign-in
 // and sign-out — see resetServerCache there.
@@ -77,6 +78,13 @@ export default function RootLayout() {
   const userId = useAuthStore((s) => s.user?.id ?? 'guest');
   const loadGame = useGameStore((s) => s.load);
   useEffect(() => { loadGame(userId); }, [loadGame, userId]);
+
+  // Opt-in account copy (lib/sync.ts): upload when the app goes to the background.
+  const signedInId = useAuthStore((s) => s.user?.id);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'background') backgroundSync(signedInId); });
+    return () => sub.remove();
+  }, [signedInId]);
 
   return (
     // GestureHandlerRootView must wrap the whole app so gesture-handler and

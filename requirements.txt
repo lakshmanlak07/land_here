@@ -26,3 +26,5 @@ app-store-server-library>=3.1,<4
 google-auth>=2.35,<3
 # Transitive via google-auth. Floor set for PYSEC-2026-3455/3456/3457.
 pyasn1>=0.6.4
+# Error tracking. Inert unless SENTRY_DSN is set (app/main.py).
+sentry-sdk[fastapi]>=2.20,<3

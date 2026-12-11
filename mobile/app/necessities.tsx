@@ -7,7 +7,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { PressableScale } from '../components/PressableScale';
 import {
-  getNecessities, NECESSITIES_BY_COUNTRY,
+  getNecessities, NECESSITIES_BY_COUNTRY, UNVERIFIED_NECESSITIES,
   type NecessityItem, type NecessitySection,
 } from '../constants/necessities';
 
@@ -131,6 +131,12 @@ function NecessitiesDetail({ code }: { code: string }) {
       />
       {hasContent ? (
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+          {UNVERIFIED_NECESSITIES.has(countryCode) ? (
+            <View style={[s.disclaimer, { backgroundColor: colors.surfaceAlt, flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: spacing.md }]} accessibilityRole="alert">
+              <Ionicons name="alert-circle-outline" size={16} color={colors.warning} style={{ marginTop: 1 }} />
+              <Text style={[s.disclaimerText, { color: colors.textPrimary, flex: 1 }]}>Not yet checked against official sources. Use this {countryName} guide as a starting point and confirm each step on the linked official site or with your university.</Text>
+            </View>
+          ) : null}
           {sections.map((section) => <Section key={section.key} section={section} />)}
           <View style={[s.disclaimer, { backgroundColor: colors.surfaceAlt, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }]}>
             <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} style={{ marginTop: 2 }} />

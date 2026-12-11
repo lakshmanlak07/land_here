@@ -93,6 +93,29 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class PasswordForgotRequest(BaseModel):
+    email: NormalizedEmail
+
+
+class PasswordResetRequest(BaseModel):
+    email: NormalizedEmail
+    code: str = Field(pattern=r"^[0-9]{6}$")
+    new_password: str = Field(min_length=8, max_length=_MAX_PASSWORD_LEN)
+
+
+# 2 MB of JSON: far above a heavy user's data (mobile/lib/backup.ts caps restores at the same size).
+MAX_USER_DATA_CHARS = 2_000_000
+
+
+class UserDataIn(BaseModel):
+    data: str = Field(min_length=2, max_length=MAX_USER_DATA_CHARS)
+
+
+class UserDataOut(BaseModel):
+    data: str
+    updated_at: datetime
+
+
 class AccountDeleteRequest(BaseModel):
     # Re-entering the password is the irreversible-action confirmation: deletion
     # must require proof of identity beyond merely possessing the token (e.g. an

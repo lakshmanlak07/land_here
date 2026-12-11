@@ -6,7 +6,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import api, { getErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../lib/store';
 import { useTheme } from '../../context/ThemeContext';
@@ -146,6 +146,9 @@ export default function LoginScreen() {
                   </Pressable>
                 </View>
                 {fieldErrors.password && <Text style={[s.fieldError, { color: colors.danger }]}>{fieldErrors.password}</Text>}
+                <Pressable onPress={() => router.push('/(auth)/forgot-password' as Href)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end', marginTop: 8 }}>
+                  <Text style={{ color: colors.primary, fontWeight: '600' }}>Forgot password?</Text>
+                </Pressable>
               </View>
             </View>
 

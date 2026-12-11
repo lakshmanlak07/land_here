@@ -1,8 +1,10 @@
+import hashlib
+import hmac
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,6 +18,8 @@ from app.core.security import (
     create_refresh_token,
     decode_refresh_claims,
 )
+from app.core.mailer import send_mail
+from app.models.password_reset import PasswordReset
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.schemas.user import (
@@ -25,6 +29,8 @@ from app.schemas.user import (
     UserOnboarding,
     TokenOut,
     RefreshRequest,
+    PasswordForgotRequest,
+    PasswordResetRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -38,6 +44,9 @@ _login_limit      = rate_limiter("auth_login",      limit=30,  window_seconds=60
 _refresh_limit    = rate_limiter("auth_refresh",    limit=60,  window_seconds=60)
 # Profile updates: onboarding sends one PATCH per question answered.
 _update_me_limit  = rate_limiter("auth_update_me",  limit=60,  window_seconds=60)
+# Password reset: each request can send an email, so keep it tight.
+_forgot_limit     = rate_limiter("auth_pw_forgot",  limit=5,   window_seconds=60)
+_reset_limit      = rate_limiter("auth_pw_reset",   limit=10,  window_seconds=60)
 # Account deletion is irreversible — be very conservative.
 _delete_limit     = rate_limiter("auth_delete",     limit=5,   window_seconds=60)
 
@@ -264,3 +273,90 @@ def update_me(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+# ── Password reset (emailed 6-digit code) ─────────────────────────────────────
+#
+# A code rather than a link: the app has no web page or deep link to land on,
+# and typing six digits into the app keeps the whole flow inside it. Six digits
+# is only 10^6, so each code allows RESET_MAX_ATTEMPTS guesses, lives
+# RESET_CODE_MINUTES, and both endpoints are rate limited per IP and per email.
+RESET_CODE_MINUTES = 15
+RESET_MAX_ATTEMPTS = 5
+_RESET_REJECTED = HTTPException(status_code=400, detail="That code is wrong or has expired. Request a new one.")
+
+
+def _hash_code(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+def _aware(dt: datetime) -> datetime:
+    # SQLite (tests) returns naive datetimes; Postgres returns aware ones.
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+@router.post(
+    "/password/forgot",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(_forgot_limit)],
+)
+def password_forgot(body: PasswordForgotRequest, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Email a reset code if the account exists. The answer is the same 202
+    either way, and the email is sent after the response, so neither the body
+    nor the timing reveals whether an email is registered."""
+    enforce_limit(f"rl:auth_pw_forgot_email:{body.email}", limit=3, window_seconds=3600)
+    user = db.query(User).filter(User.email == body.email).first()
+    if user:
+        now = datetime.now(timezone.utc)
+        # One live code per account: a new request kills any older one.
+        db.query(PasswordReset).filter(
+            PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None)
+        ).update({"used_at": now}, synchronize_session=False)
+        code = f"{secrets.randbelow(10**6):06d}"
+        db.add(PasswordReset(user_id=user.id, code_hash=_hash_code(code), expires_at=now + timedelta(minutes=RESET_CODE_MINUTES)))
+        db.commit()
+        background.add_task(
+            send_mail,
+            user.email,
+            "Your LandHere password reset code",
+            f"Your code is {code}\n\nEnter it in the LandHere app within {RESET_CODE_MINUTES} minutes to choose a new password.\n"
+            "If you did not ask for this, ignore this email: your password has not changed.",
+        )
+    return {"detail": "If that email has an account, a code is on its way."}
+
+
+@router.post(
+    "/password/reset",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(_reset_limit)],
+)
+def password_reset(body: PasswordResetRequest, db: Session = Depends(get_db)):
+    """Set a new password with a valid code, then sign out every device."""
+    enforce_limit(f"rl:auth_pw_reset_email:{body.email}", limit=10, window_seconds=3600)
+    user = db.query(User).filter(User.email == body.email).first()
+    record = None
+    if user:
+        record = (
+            db.query(PasswordReset)
+            .filter(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+            .order_by(PasswordReset.created_at.desc())
+            .first()
+        )
+    now = datetime.now(timezone.utc)
+    if record is None or _aware(record.expires_at) <= now:
+        raise _RESET_REJECTED
+    if not hmac.compare_digest(record.code_hash, _hash_code(body.code)):
+        record.attempts += 1
+        if record.attempts >= RESET_MAX_ATTEMPTS:
+            record.used_at = now
+        db.commit()
+        raise _RESET_REJECTED
+    record.used_at = now
+    user.hashed_password = hash_password(body.new_password)
+    # A reset usually means the password may be known to someone else: end
+    # every session, on every device.
+    db.query(RefreshToken).filter(
+        RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)
+    ).update({"revoked_at": now}, synchronize_session=False)
+    db.commit()
+    return None

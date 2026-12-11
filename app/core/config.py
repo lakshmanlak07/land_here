@@ -132,6 +132,21 @@ class Settings(BaseSettings):
     # reason: a public release must not hand out Pro to license testers.
     GOOGLE_ACCEPT_TEST_PURCHASES: bool = False
 
+    # ── Email (password reset codes) ──────────────────────────────────────────
+    # Any SMTP provider. SMTP_HOST empty = email not configured: POST
+    # /auth/password/forgot still answers 202, and in development the message
+    # is logged instead of sent (see app/core/mailer.py).
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    # THIS IS A SECRET. Inject as a platform secret.
+    SMTP_PASSWORD: str = ""
+    MAIL_FROM: str = ""
+
+    # Error tracking. Empty = off. A Sentry DSN is not a secret (it only allows
+    # sending events), but keep it out of the repo so forks don't report to you.
+    SENTRY_DSN: str = ""
+
     # Redis connection URL for shared rate limiting across multiple workers.
     # Example: redis://localhost:6379/0  or  rediss://user:pass@host:6380/0 (TLS)
     # Leave empty ("") to use the in-memory fallback (development / single-process).

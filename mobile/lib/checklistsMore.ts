@@ -13,18 +13,23 @@ const FTC_GOV = 'https://consumer.ftc.gov/articles/how-avoid-government-imperson
 const GLOSSARY = 'https://www.healthcare.gov/glossary/';
 const DRIVING = 'https://studyinthestates.dhs.gov/students/study/driving-in-the-united-states';
 const VISA = 'https://travel.state.gov/content/travel/en/us-visas/study/student-visa.html';
+const H1B_WEIGHTED = 'https://www.uscis.gov/newsroom/news-releases/dhs-changes-process-for-awarding-h-1b-work-visas-to-better-protect-american-workers';
+const OPT_FEES = 'https://studyinthestates.dhs.gov/2026/10/dhs-publishes-proposed-rule-establishing-fees-for-optional-practical-training';
+const HANDLES_FAQ = 'https://travel.state.gov/content/dam/visas/Enhanced%20Vetting/CA%20-%20FAQs%20on%20Social%20Media%20Collection%20-%206-4-2019%20(v.2).pdf';
 const VETTING = 'https://www.state.gov/releases/office-of-the-spokesperson/2025/06/announcement-of-expanded-screening-and-vetting-for-visa-applicants/';
 /** Date the rule-change list was last reviewed. Bump it with every edit to that list: the home tile shows “new” until the student opens it. */
-export const POLICY_REVIEWED = '2026-12-08';
+export const POLICY_REVIEWED = '2026-12-10';
 const CREDIT = 'https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/';
 
 export const MORE_CHECKLISTS: Checklist[] = [
   {
-    id: 'policy-updates', title: 'Rule changes to know', subtitle: 'Last reviewed 8 Dec 2026', info: true,
+    id: 'policy-updates', title: 'Rule changes to know', subtitle: 'Last reviewed 10 Dec 2026', info: true,
     items: [
       { id: 'ds', title: 'Duration of status (D/S) still applies', detail: 'A DHS rule to replace D/S with a fixed end date was due to start on 15 Sep 2026. A federal court in Massachusetts paused it on 14 Sep and struck it down on 16 Nov 2026. The government can appeal. Your I-94 should still show D/S. Reported by university international offices; reviewed 8 Dec 2026.', kind: 'suggestion', sourceUrl: 'https://internationaloffice.berkeley.edu/immigration/end-of-ds-students' },
       { id: 'cpt', title: 'CPT narrowed in Aug 2026', detail: 'SEVP guidance limits CPT to training required of all students in a program, and a lawsuit challenges it. Ask your international office before accepting an off-campus offer.', kind: 'official', sourceUrl: 'https://www.umass.edu/news/federal-actions/cpt-update' },
       { id: 'h1b-fee', title: 'H-1B $100,000 payment: in court', detail: 'A Sep 2025 proclamation added a $100,000 payment for some new H-1B petitions. USCIS reports a Jun 2026 court decision against its guidance. Check the USCIS page before you or an employer rely on any figure.', kind: 'official', sourceUrl: H1B },
+      { id: 'h1b-weighted', title: 'H-1B selection now favours higher pay', detail: 'From the FY 2027 season, USCIS no longer picks registrations purely at random. Each one is entered by the wage level of the offer: level IV four times, level III three, level II two, level I once. Entry-level offers have lower odds. Ask an employer which wage level your offer is.', kind: 'official', sourceUrl: H1B_WEIGHTED },
+      { id: 'opt-fee', title: 'Proposed: fees for OPT (not in force)', detail: 'An Oct 2026 DHS proposal would make schools pay $70,000 for a student’s first OPT and $30,000 for each later period, including STEM OPT. It is only a proposal: nothing is charged today. Check the page for whether it became final.', kind: 'official', sourceUrl: OPT_FEES },
       { id: 'imposters', title: 'Callers are posing as DHS and ICE officers', detail: 'Universities reported spoofed calls through 2026. Real officers do not demand payment by phone. See “Scam calls: what to say”.', kind: 'official', sourceUrl: FTC_GOV },
       { id: 'how', title: 'How to read this list', detail: 'These rules are changing in court. Check the review date above and confirm anything that affects you with your international office.', kind: 'suggestion' },
     ],
@@ -217,6 +222,9 @@ export const MORE_CHECKLISTS: Checklist[] = [
       { id: 'one', title: 'Join one group and go twice', detail: 'A club, a team, a faith or cultural group.', kind: 'suggestion' },
       { id: 'body', title: 'Sleep, daylight, movement', detail: 'Short winter days hit harder than people expect.', kind: 'suggestion' },
       { id: 'cook', title: 'Cook one meal from home this week', detail: '', kind: 'suggestion' },
+      { id: 'events', title: 'Go to your international office’s events', detail: 'Orientation, coffee hours and trips are full of people in the same position.', kind: 'suggestion' },
+      { id: 'peer', title: 'Ask about a peer mentor or buddy programme', detail: 'Many universities pair new international students with a current student.', kind: 'suggestion' },
+      { id: 'class', title: 'Ask one classmate to study or eat after class', detail: 'Most friendships start with repeated small plans, not one big one.', kind: 'suggestion' },
       { id: 'counselling', title: 'Find your campus counselling centre', detail: 'Usually included in your fees, and confidential.', kind: 'suggestion' },
       { id: '988', title: '988 — if it feels too heavy', detail: 'Call or text 988 any time for free, confidential support.', kind: 'official', sourceUrl: 'https://988lifeline.org/', tel: '988' },
     ],
@@ -298,7 +306,8 @@ export const MORE_CHECKLISTS: Checklist[] = [
     items: [
       { id: 'public', title: 'Set your social media profiles to public', detail: 'The State Department says all applicants for F, M and J visas will be instructed to adjust the privacy settings on all of their social media profiles to “public”. (Media note, 18 June 2025.)', kind: 'official', sourceUrl: VETTING },
       { id: 'embassy', title: 'Check your embassy’s site for appointments', detail: 'The same notice tells applicants to check the relevant embassy or consulate website for appointment availability.', kind: 'official', sourceUrl: VETTING },
-      { id: 'handles', title: 'List every username you have used in the last five years', detail: 'The DS-160 asks for them. Include accounts you no longer use.', kind: 'suggestion' },
+      { id: 'handles', title: 'List every username you have used in the last five years', detail: 'If you used any platform the form lists in the last five years, you must give the username, including accounts you no longer use. Officers do not ask for passwords.', kind: 'official', sourceUrl: HANDLES_FAQ },
+      { id: 'inventory', title: 'Write each username here as your own task', detail: 'Use “Add your own task” below: one line per platform and username, so you can copy them into the DS-160 and keep them for your next visa.', kind: 'suggestion' },
       { id: 'match', title: 'Check your profiles match your application', detail: 'School, degree, employer and dates should agree with your DS-160 and documents.', kind: 'suggestion' },
       { id: 'truth', title: 'Answer truthfully; do not hide accounts', detail: 'Leaving an account off the form is a bigger problem than anything ordinary on it.', kind: 'suggestion' },
     ],

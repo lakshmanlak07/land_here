@@ -10,6 +10,14 @@ from app.routes import account, auth, countries, images, info, guides, purchases
 
 logger = logging.getLogger("landhere")
 
+# Error tracking, only when a DSN is configured. No request bodies or user
+# details are sent: send_default_pii stays off, so passwords, codes and saved
+# student data never leave the server in an error report.
+if settings.SENTRY_DSN:
+    import sentry_sdk
+
+    sentry_sdk.init(dsn=settings.SENTRY_DSN, environment=settings.ENV, send_default_pii=False, max_request_body_size="never", traces_sample_rate=0.0)
+
 from contextlib import asynccontextmanager
 
 @asynccontextmanager

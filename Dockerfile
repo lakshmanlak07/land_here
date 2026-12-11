@@ -25,4 +25,7 @@ COPY . .
 # limits don't coordinate across processes, so N workers = N× every limit.
 # Railway / Render inject PORT; default to 8000 for local Docker runs.
 RUN chmod +x /app/start.sh
+# Run as an unprivileged user: a compromised process cannot modify the image's code or system files.
+RUN useradd --system --no-create-home --uid 10001 app
+USER app
 CMD ["/app/start.sh"]
