@@ -143,6 +143,10 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     MAIL_FROM: str = ""
 
+    # Partner (affiliate) links: JSON {"wise": "https://...", ...}. Only ids in
+    # app/core/partners.py CATALOGUE with https URLs are shown. Empty = none shown.
+    PARTNER_LINKS: str = ""
+
     # Error tracking. Empty = off. A Sentry DSN is not a secret (it only allows
     # sending events), but keep it out of the repo so forks don't report to you.
     SENTRY_DSN: str = ""

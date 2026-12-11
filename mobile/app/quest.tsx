@@ -16,6 +16,7 @@ import { BADGES, dayOf, daysUntil, earned, GOALS, level, streak } from '../lib/g
 import { checklistHtml, costLeft, CHECKLISTS, CHECKLIST_BY_ID, nextTask, overall, PATH, progress, shareText, withCustom, NO_EXTRA, type Saved } from '../lib/checklists';
 import { disableReminders, enableReminders, remindersOn } from '../lib/reminders';
 import { getCountryName } from '../constants/countries';
+import { useProGate } from '../lib/pro';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 /** Destinations with their own verified step list (lib/checklistsCorridors.ts); everyone else gets the US path. */
@@ -78,6 +79,7 @@ export default function QuestScreen() {
   const cost = costLeft(order, saved);
   const destName = user?.destination_country_code ? getCountryName(user.destination_country_code) : '';
   const heading = [destName && `To ${destName}`, campus.trim()].filter(Boolean).join(' · ');
+  const pro = useProGate();
   const download = async () => {
     setNote('');
     try {
@@ -229,7 +231,7 @@ export default function QuestScreen() {
           {note ? <Text style={{ color: colors.danger, marginTop: 8 }}>{note}</Text> : null}
         </Card>
         {row('people-outline', 'Share with family', 'Send your progress as a text message', share)}
-        {row('download-outline', 'Download as PDF', 'Every task, document list and your notes, to keep offline or print', download)}
+        {row('download-outline', pro.label('Download as PDF'), 'Every task, document list and your notes, to keep offline or print', pro.gate(download))}
 
         <Text style={[s.section, { color: colors.textPrimary }]}>Guides and tools</Text>
         {row('wallet-outline', 'Budget planner', 'Income, costs and how long your money lasts', () => router.push('/student-tools' as Href))}

@@ -8,6 +8,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { useProGate } from '../lib/pro';
 import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { useSavedState } from '../lib/useSavedState';
@@ -32,6 +33,9 @@ export default function MoveInLogScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const vault = useLocalSearchParams<{ kind?: string }>().kind === 'vault';
+  // Adding to the vault is LandHere Pro. Viewing, exporting and deleting never are, so losing Pro never locks anyone out of their own files.
+  const pro = useProGate();
+  const addGate = (fn: () => void) => (vault ? pro.gate(fn) : fn);
   const [shots, setShots, loaded] = useSavedState<Shot[]>(vault ? 'doc-vault' : 'move-in-log', [], valid);
   const [open, setOpen] = useState(!vault);
   const [noLock, setNoLock] = useState(false);
@@ -98,10 +102,10 @@ export default function MoveInLogScreen() {
         <TextInput value={room} onChangeText={setRoom} placeholder={vault ? 'Document, e.g. Passport photo page' : 'Room or item, e.g. Kitchen, oven'} placeholderTextColor={colors.textTertiary} accessibilityLabel={vault ? 'Document name' : 'Room or item'} maxLength={60}
           style={[s.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]} />
         <View style={s.row}>
-          <Pressable onPress={() => add(true)} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: colors.primary, flex: 1 }]}>
-            <Ionicons name="camera" size={18} color="#fff" /><Text style={s.btnText}>Take photo</Text>
+          <Pressable onPress={addGate(() => add(true))} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: colors.primary, flex: 1 }]}>
+            <Ionicons name="camera" size={18} color="#fff" /><Text style={s.btnText}>{vault ? pro.label('Take photo') : 'Take photo'}</Text>
           </Pressable>
-          <Pressable onPress={() => add(false)} disabled={busy} accessibilityRole="button" style={[s.btn, { borderColor: colors.primary, borderWidth: 1, flex: 1 }]}>
+          <Pressable onPress={addGate(() => add(false))} disabled={busy} accessibilityRole="button" style={[s.btn, { borderColor: colors.primary, borderWidth: 1, flex: 1 }]}>
             <Ionicons name="images-outline" size={18} color={colors.primary} /><Text style={[s.btnText, { color: colors.primary }]}>Choose photo</Text>
           </Pressable>
         </View>

@@ -1,8 +1,9 @@
 /**
  * paywall.tsx — LandHere Pro
  *
- * Reached from the locked surfaces: journey phases past acceptance, rankings
- * past the top 25, and university detail. Shows ghost preview rows so the user
+ * Reached from the Pro surfaces: account copy, document vault, calendar and PDF
+ * exports, rankings past the top 25, and university detail. Every journey phase
+ * is free (app/routes/info.py). Shows ghost preview rows so the user
  * can see real content behind the gate. The back button is always present —
  * this is an upsell, not a wall.
  *
@@ -60,8 +61,10 @@ type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
  * selling the rankings would undercut the transparency the product rests on.
  */
 const FEATURES: { icon: IoniconName; label: string; sub: string }[] = [
-  { icon: 'trail-sign-outline', label: 'The rest of your journey', sub: 'Visa process, departure and arrival — every step' },
-  { icon: 'trophy-outline', label: 'All 500+ ranked universities', sub: 'Free shows the top 25' },
+  { icon: 'cloud-upload-outline', label: 'Copy in your account', sub: 'New phone? Sign in and restore everything' },
+  { icon: 'lock-closed-outline', label: 'Document vault', sub: 'Passport, visa and I-20 photos behind your screen lock' },
+  { icon: 'calendar-outline', label: 'Calendar and PDF exports', sub: 'All your dates in your calendar; lists as PDFs' },
+  { icon: 'trophy-outline', label: 'Every ranked university', sub: 'Free shows the top 25' },
   { icon: 'school-outline', label: 'University detail pages', sub: 'Cost, outcomes, research and intl. student mix' },
 ];
 
@@ -371,12 +374,12 @@ export default function PaywallScreen() {
             <Ionicons name="airplane" size={32} color={colors.primary} />
           </View>
           <Text style={[st.heroTitle, { color: colors.textPrimary }]} accessibilityRole="header">
-            One unlock.{'\n'}The whole journey.
+            Official steps are free.{'\n'}Pro saves you time.
           </Text>
           <Text style={[st.heroSub, { color: colors.textSecondary }]}>
-            Every journey phase, all 500+ ranked universities and their detail pages —{' '}
-            {displayPrice} once, no subscription. Scholarships, work-hour rules, the
-            arrival checklist and our scoring methodology stay free.
+            Every visa and arrival step, checklist and tool stays free. Pro adds an
+            account copy of your data, the document vault, calendar and PDF exports and
+            full university pages — {displayPrice} once, no subscription.
           </Text>
         </View>
 

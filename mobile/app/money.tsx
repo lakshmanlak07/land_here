@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { useAuthStore } from '../lib/store';
 import { PressableScale } from '../components/PressableScale';
+import { PartnerLinks } from '../components/PartnerLinks';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -93,6 +94,7 @@ export default function MoneyScreen() {
               </PressableScale>
             ))}
           </View>
+          <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg }}><PartnerLinks placement="money" /></View>
       </ScrollView>
     </View>
   );

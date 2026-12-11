@@ -13,12 +13,11 @@ router = APIRouter(prefix="/info", tags=["info"])
 
 PHASE_ORDER = list(VALID_PHASES)
 
-# The free tier is the first two phases — deciding where to study and what to do
-# once you are accepted. Everything from the visa onward is LandHere Pro.
-# Enforced here, on the server: the app never receives the locked steps, so
-# reading them out of the response, the bundle, or the on-device cache is not a
-# route around the gate.
-FREE_PHASES = PHASE_ORDER[:2]
+# Every journey phase is free. Official visa and arrival steps are the trust the
+# product rests on, so they are not sold; LandHere Pro is convenience features
+# (account copy, vault, calendar and PDF exports, full university detail).
+# The locked-phase machinery stays so a phase can be gated again server-side.
+FREE_PHASES = PHASE_ORDER
 
 # Prevent bulk scraping of journey content. Generous enough for any real user
 # workflow (a user visits a corridor at most a handful of times per session).

@@ -217,7 +217,7 @@ export default function RankingsScreen() {
           <Ionicons name="search" size={18} color={colors.textTertiary} />
           <TextInput
             style={[s.searchInput, { color: colors.textPrimary }]}
-            placeholder="Search 500+ universities…"
+            placeholder="Search universities…"
             placeholderTextColor={colors.textTertiary}
             value={search}
             onChangeText={setSearch}

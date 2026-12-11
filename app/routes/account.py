@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_pro
 from app.core.rate_limit import rate_limiter
 from app.core.security import verify_password
 from app.models.user import User
@@ -83,8 +83,10 @@ def get_data(current_user: User = Depends(get_current_user), db: Session = Depen
 
 
 @router.put("/data", response_model=UserDataOut, dependencies=[Depends(_data_limit)])
-def put_data(body: UserDataIn, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Replace the current user's saved copy. Size and JSON shape only: the
+def put_data(body: UserDataIn, current_user: User = Depends(require_pro), db: Session = Depends(get_db)):
+    """Replace the current user's saved copy (LandHere Pro: storing it costs
+    server space). Reading and deleting a copy stay free, so losing Pro never
+    traps a student's data. Size and JSON shape only: the
     contents are the app's own backup format, checked by the app on restore."""
     try:
         parsed = json.loads(body.data)

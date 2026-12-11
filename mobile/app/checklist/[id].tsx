@@ -15,7 +15,12 @@ import { useGameStore } from '../../lib/gameStore';
 import { dayOf, daysUntil, XP_PER_TASK } from '../../lib/gamify';
 import { remindDue } from '../../lib/reminders';
 import { POLICY_REVIEWED } from '../../lib/checklistsMore';
+import { useProGate } from '../../lib/pro';
+import { PartnerLinks } from '../../components/PartnerLinks';
 import { checklistHtml, shareText, CHECKLIST_BY_ID, grouped, NO_EXTRA, progress, sanitizeExtra, withCustom, type TaskMeta } from '../../lib/checklists';
+
+/** Lists that show partner cards, and which placement. */
+const PARTNER_PLACEMENT: Record<string, string> = { taxes: 'tax', 'tax-packet': 'tax', 'bank-credit': 'money' };
 
 const FIELDS: { key: keyof TaskMeta; label: string; placeholder: string }[] = [
   { key: 'due', label: 'My deadline', placeholder: 'YYYY-MM-DD' },
@@ -56,6 +61,7 @@ export default function ChecklistScreen() {
   // Clears the home tile's "new" badge for this review of the rule changes.
   useEffect(() => { if (id === 'policy-updates') AsyncStorage.setItem(`policy-seen:${userId}`, JSON.stringify(POLICY_REVIEWED)).catch(() => {}); }, [id, userId]);
 
+  const pro = useProGate();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const header = (title: string) => (
     <View style={[s.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>
@@ -125,9 +131,9 @@ export default function ChecklistScreen() {
             <Ionicons name="share-outline" size={16} color={colors.primary} />
             <Text style={{ color: colors.primary, fontWeight: '700' }}>Share</Text>
           </Pressable>
-          <Pressable onPress={pdfList} accessibilityRole="button" accessibilityLabel="Save this list as a PDF" style={[s.btn, { borderColor: colors.primary }]}>
+          <Pressable onPress={pro.gate(pdfList)} accessibilityRole="button" accessibilityLabel={pro.unlocked ? 'Save this list as a PDF' : 'Save as PDF, LandHere Pro'} style={[s.btn, { borderColor: colors.primary }]}>
             <Ionicons name="document-text-outline" size={16} color={colors.primary} />
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>PDF</Text>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>{pro.label('PDF')}</Text>
           </Pressable>
         </View>
         {list.info ? null : (
@@ -229,6 +235,7 @@ export default function ChecklistScreen() {
           </View>
         </Card>
         <Text style={{ color: colors.textTertiary, fontSize: 12 }}>General information, not legal advice. Rules change; confirm with your school's international office.</Text>
+        {PARTNER_PLACEMENT[String(id)] ? <PartnerLinks placement={PARTNER_PLACEMENT[String(id)]} /> : null}
       </ScrollView>
     </View>
   );

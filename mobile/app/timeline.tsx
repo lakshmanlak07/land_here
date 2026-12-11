@@ -10,6 +10,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { useAuthStore } from '../lib/store';
 import { dayOf, daysUntil } from '../lib/gamify';
+import { useProGate } from '../lib/pro';
 import { collectEvents, TIMELINE_KEYS, toIcs, type TimelineEvent } from '../lib/timeline';
 
 /** My timeline: every open date saved anywhere in the app (lib/timeline.ts), re-read each time the screen is shown. */
@@ -21,6 +22,7 @@ export default function TimelineScreen() {
   const [events, setEvents] = useState<TimelineEvent[] | null>(null);
   const [note, setNote] = useState('');
   const today = dayOf(new Date());
+  const pro = useProGate();
 
   useFocusEffect(useCallback(() => {
     let alive = true;
@@ -65,8 +67,8 @@ export default function TimelineScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }}>
         <Text style={{ color: colors.textSecondary }}>Every open date you saved: task due dates, document expiry, applications, visa deadlines. Finished items drop off.</Text>
         {events && events.length ? (
-          <Pressable onPress={exportIcs} accessibilityRole="button" style={[s.btn, { borderColor: colors.primary }]}>
-            <Ionicons name="calendar-outline" size={18} color={colors.primary} /><Text style={{ color: colors.primary, fontWeight: '700' }}>Add all {events.length} to my calendar (.ics)</Text>
+          <Pressable onPress={pro.gate(exportIcs)} accessibilityRole="button" style={[s.btn, { borderColor: colors.primary }]}>
+            <Ionicons name="calendar-outline" size={18} color={colors.primary} /><Text style={{ color: colors.primary, fontWeight: '700' }}>{pro.label(`Add all ${events.length} to my calendar (.ics)`)}</Text>
           </Pressable>
         ) : null}
         {note ? <Text style={{ color: colors.danger }}>{note}</Text> : null}

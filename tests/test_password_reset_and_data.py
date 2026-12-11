@@ -8,6 +8,7 @@ import pytest
 
 import app.routes.auth as auth_routes
 from app.models.password_reset import PasswordReset
+from app.models.purchase import Purchase
 from app.models.refresh_token import RefreshToken
 from app.models.user_data import UserData
 from tests.conftest import TestingSessionLocal
@@ -93,6 +94,18 @@ def test_reset_rejects_bad_shapes(client):
         assert client.post("/auth/password/reset", json=body).status_code == 422
 
 
+def _grant_pro(client, access_token):
+    uid = uuid.UUID(client.get("/auth/me", headers={"Authorization": f"Bearer {access_token}"}).json()["id"])
+    db = TestingSessionLocal()
+    try:
+        now = datetime.now(timezone.utc)
+        db.add(Purchase(user_id=uid, platform="ios", platform_transaction_id=f"t-{uuid.uuid4().hex}", product_id="com.landhere.app.pro",
+                        environment="Sandbox", purchased_at=now, verified_at=now))
+        db.commit()
+    finally:
+        db.close()
+
+
 def _backup(n=1):
     return json.dumps({"app": "landhere", "version": 1, "exported": "2026-12-10", "data": {"jobs": json.dumps([n])}})
 
@@ -102,6 +115,7 @@ def test_account_data_round_trip_and_isolation(client):
     _, b = _register(client)
     ha = {"Authorization": f"Bearer {a['access_token']}"}
     hb = {"Authorization": f"Bearer {b['access_token']}"}
+    _grant_pro(client, a["access_token"])
     assert client.get("/account/data", headers=ha).status_code == 404
     assert client.put("/account/data", headers=ha, json={"data": _backup(1)}).status_code == 200
     assert client.put("/account/data", headers=ha, json={"data": _backup(2)}).status_code == 200
@@ -118,7 +132,8 @@ def test_account_data_round_trip_and_isolation(client):
 def test_account_deletion_removes_saved_data_and_codes(client, sent):
     email, a = _register(client)
     h = {"Authorization": f"Bearer {a['access_token']}"}
-    client.put("/account/data", headers=h, json={"data": _backup()})
+    _grant_pro(client, a["access_token"])
+    assert client.put("/account/data", headers=h, json={"data": _backup()}).status_code == 200
     client.post("/auth/password/forgot", json={"email": email})
     me = client.get("/auth/me", headers=h).json()["id"]
     assert client.request("DELETE", "/account", headers=h, json={"password": "password123"}).status_code == 204

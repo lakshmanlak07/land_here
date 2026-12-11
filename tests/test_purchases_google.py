@@ -329,11 +329,6 @@ def test_revoked_play_purchase_closes_the_pro_gates(client, play):
     _verify_google(client, headers, token)
 
     assert client.get(f"/universities/{uni_id}", headers=headers).status_code == 403
-    journey = client.get(
-        "/info/journey", params={"destination": "US", "origin": "IN"}, headers=headers
-    ).json()
-    assert journey["pro_required"] is True
-    assert {p["phase"] for p in journey["phases"]} <= FREE_PHASES
 
 
 # ── Replay and cross-account ───────────────────────────────────────────────────

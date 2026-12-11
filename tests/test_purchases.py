@@ -664,11 +664,6 @@ def test_revoked_purchase_loses_the_pro_gates(client):
     )
 
     assert client.get(f"/universities/{uni_id}", headers=headers).status_code == 403
-    journey = client.get(
-        "/info/journey", params={"destination": "US", "origin": "IN"}, headers=headers
-    ).json()
-    assert journey["pro_required"] is True
-    assert {p["phase"] for p in journey["phases"]} <= FREE_PHASES
 
 
 def test_notification_verification_unavailable_returns_503(client, monkeypatch):
@@ -810,36 +805,24 @@ def test_an_event_for_a_deleted_account_is_accepted_without_error(client):
 FREE_PHASES = {"before_applying", "after_acceptance"}
 
 
-def test_journey_is_truncated_for_anonymous_callers(client):
-    r = client.get("/info/journey", params={"destination": "US", "origin": "IN"})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["pro_required"] is True
-    assert {p["phase"] for p in body["phases"]} <= FREE_PHASES
-    assert body["locked_phases"]
-    # The gate must withhold content, not merely label it.
-    assert "visa_process" not in json.dumps(body["phases"])
-
-
-def test_journey_is_truncated_for_a_signed_in_free_user(client):
+def test_journey_is_complete_without_pro(client):
+    """Journey phases are free; Pro gates university detail and the account copy."""
     _, headers, _ = _account(client)
-    r = client.get(
-        "/info/journey", params={"destination": "US", "origin": "IN"}, headers=headers
-    )
-    assert r.json()["pro_required"] is True
-    assert {p["phase"] for p in r.json()["phases"]} <= FREE_PHASES
+    for h in ({}, headers):
+        body = client.get("/info/journey", params={"destination": "US", "origin": "IN"}, headers=h).json()
+        assert body["pro_required"] is False
+        assert body["locked_phases"] == []
+        assert {p["phase"] for p in body["phases"]} - FREE_PHASES, "expected visa phases for everyone"
 
 
-def test_journey_is_complete_for_a_pro_user(client):
+def test_account_copy_upload_needs_pro_but_reading_and_deleting_do_not(client):
     _, headers, _ = _account(client)
+    blob = json.dumps({"app": "landhere", "version": 1, "data": {}})
+    assert client.put("/account/data", headers=headers, json={"data": blob}).status_code == 403
+    assert client.get("/account/data", headers=headers).status_code == 404
+    assert client.delete("/account/data", headers=headers).status_code == 204
     assert _buy(client, headers).status_code == 200
-    r = client.get(
-        "/info/journey", params={"destination": "US", "origin": "IN"}, headers=headers
-    )
-    body = r.json()
-    assert body["pro_required"] is False
-    assert body["locked_phases"] == []
-    assert {p["phase"] for p in body["phases"]} - FREE_PHASES, "expected gated phases back"
+    assert client.put("/account/data", headers=headers, json={"data": blob}).status_code == 200
 
 
 def test_journey_response_is_never_shared_cached(client):

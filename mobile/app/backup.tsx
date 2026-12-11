@@ -10,6 +10,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuthStore } from '../lib/store';
 import { parseBackup } from '../lib/backup';
 import api, { getErrorMessage } from '../lib/api';
+import { useProGate } from '../lib/pro';
 import { downloadSaved, localBackup, setSyncOn, syncOn, uploadNow } from '../lib/sync';
 
 /**
@@ -40,8 +41,11 @@ export default function BackupScreen() {
       else setNote('Sharing files is not available on this device.');
     } catch { setNote('Could not create the backup. Please try again.'); } finally { setBusy(false); }
   };
+  const pro = useProGate();
   const toggleAuto = async (on: boolean) => {
     if (busy) return;
+    // Keeping a copy is LandHere Pro (the server enforces it too). Turning it off and restoring are always free.
+    if (on && !pro.unlocked) { pro.gate(() => {})(); return; }
     setBusy(true); setNote('');
     try {
       if (on) { await uploadNow(userId); await setSyncOn(userId, true); setAuto(true); setNote('Saved to your account. LandHere updates the copy when you leave the app.'); }
@@ -87,7 +91,7 @@ export default function BackupScreen() {
         {signedIn ? (<>
           <Text style={[s.section, { color: colors.textPrimary }]}>Copy in your account</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Text style={{ color: colors.textSecondary, flex: 1 }}>Keep a copy in your LandHere account, updated when you leave the app. Then a new phone only needs you to sign in and restore.</Text>
+            <Text style={{ color: colors.textSecondary, flex: 1 }}>{pro.unlocked ? '' : 'LandHere Pro: '}Keep a copy in your LandHere account, updated when you leave the app. Then a new phone only needs you to sign in and restore.</Text>
             <Switch value={auto} onValueChange={toggleAuto} disabled={busy} accessibilityLabel="Keep a copy in my account" />
           </View>
           <Pressable onPress={restoreFromAccount} disabled={busy} accessibilityRole="button" style={[s.btn, { borderColor: colors.primary, borderWidth: 1 }]}>

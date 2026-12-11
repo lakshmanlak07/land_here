@@ -314,20 +314,12 @@ def test_free_user_cannot_reach_locked_rankings_by_any_parameter(client):
         assert len(names) <= 25, f"{len(names)} rows returned for {params}"
 
 
-def test_free_user_cannot_reach_locked_journey_phases_by_any_parameter(client):
-    for params in [
-        {"destination": "US", "origin": "IN"},
-        {"destination": "us", "origin": "in"},
-        {"destination": "US"},
-        {"destination": "US", "origin": ""},
-    ]:
-        r = client.get("/info/journey", params=params)
-        assert r.status_code == 200, params
-        body = r.text
-        for locked in ("visa_process", "before_departure", "after_arrival"):
-            assert f'"phase":"{locked}"' not in body.replace(" ", ""), (
-                f"locked phase {locked} leaked via {params}"
-            )
+def test_every_journey_phase_is_free_for_anonymous_callers(client):
+    """Visa and arrival steps are not sold (app/routes/info.py FREE_PHASES)."""
+    for params in [{"destination": "US", "origin": "IN"}, {"destination": "us", "origin": "in"}]:
+        body = client.get("/info/journey", params=params).json()
+        assert body["pro_required"] is False and body["locked_phases"] == [], params
+        assert "visa_process" in {p["phase"] for p in body["phases"]}, params
 
 
 def test_entitlement_varying_responses_are_never_shared_cached(client):
