@@ -8,7 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
 
-/** Forgot password: email a 6-digit code (POST /auth/password/forgot), then set a new password with it (POST /auth/password/reset). */
+/** Forgot password: email an 8-digit code (POST /auth/password/forgot), then set a new password with it (POST /auth/password/reset). */
 export default function ForgotPasswordScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -26,11 +26,11 @@ export default function ForgotPasswordScreen() {
     try {
       await api.post('/auth/password/forgot', { email: email.trim() });
       setSent(true);
-      setMsg({ text: 'If that email has an account, a 6-digit code is on its way. It works for 15 minutes. Check spam too.', bad: false });
+      setMsg({ text: 'If that email has an account, an 8-digit code is on its way. It works for 15 minutes. Check spam too.', bad: false });
     } catch (e) { setMsg({ text: getErrorMessage(e), bad: true }); } finally { setBusy(false); }
   };
   const reset = async () => {
-    if (!/^[0-9]{6}$/.test(code.trim())) { setMsg({ text: 'The code is the 6 digits in the email.', bad: true }); return; }
+    if (!/^[0-9]{8}$/.test(code.trim())) { setMsg({ text: 'The code is the 8 digits in the email.', bad: true }); return; }
     if (password.length < 8) { setMsg({ text: 'Use at least 8 characters for your new password.', bad: true }); return; }
     setBusy(true); setMsg(null);
     try {
@@ -56,7 +56,7 @@ export default function ForgotPasswordScreen() {
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Email me a code</Text>}
           </Pressable>
         ) : (<>
-          <TextInput value={code} onChangeText={setCode} placeholder="6-digit code" placeholderTextColor={colors.textTertiary} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode" accessibilityLabel="Code from the email" style={input} />
+          <TextInput value={code} onChangeText={setCode} placeholder="8-digit code" placeholderTextColor={colors.textTertiary} keyboardType="number-pad" maxLength={8} autoComplete="one-time-code" textContentType="oneTimeCode" accessibilityLabel="Code from the email" style={input} />
           <TextInput value={password} onChangeText={setPassword} placeholder="New password (8+ characters)" placeholderTextColor={colors.textTertiary} secureTextEntry autoComplete="new-password" textContentType="newPassword" accessibilityLabel="New password" style={input} />
           <Pressable onPress={reset} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Set new password</Text>}

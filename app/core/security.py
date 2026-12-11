@@ -27,7 +27,7 @@ REFRESH_TOKEN_TYPE = "refresh"
 
 
 def _create_token(
-    subject: Any, *, expires_minutes: int, token_type: str, jti: str | None = None
+    subject: Any, *, expires_minutes: int, token_type: str, jti: str | None = None, extra: dict | None = None
 ) -> tuple[str, datetime]:
     """Return (encoded token, absolute expiry). The expiry is returned so callers
     that persist token state don't have to re-derive it."""
@@ -35,14 +35,19 @@ def _create_token(
     payload = {"sub": str(subject), "exp": expire, "type": token_type}
     if jti is not None:
         payload["jti"] = jti
+    if extra:
+        payload.update(extra)
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM), expire
 
 
-def create_access_token(subject: Any) -> str:
+def create_access_token(subject: Any, token_version: int = 0) -> str:
+    """`token_version` is the user's users.token_version when the token is issued.
+    Bumping that column (password reset) kills every outstanding access token."""
     token, _ = _create_token(
         subject,
         expires_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
         token_type=ACCESS_TOKEN_TYPE,
+        extra={"tv": token_version},
     )
     return token
 
@@ -92,6 +97,11 @@ def decode_access_token(token: str) -> str | None:
 
 def decode_refresh_token(token: str) -> str | None:
     return _decode_token(token, REFRESH_TOKEN_TYPE)
+
+
+def decode_access_claims(token: str) -> dict | None:
+    """Claims of a valid access token (`tv` is checked against the user row)."""
+    return _decode_claims(token, ACCESS_TOKEN_TYPE)
 
 
 def decode_refresh_claims(token: str) -> dict | None:

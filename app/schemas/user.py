@@ -99,7 +99,7 @@ class PasswordForgotRequest(BaseModel):
 
 class PasswordResetRequest(BaseModel):
     email: NormalizedEmail
-    code: str = Field(pattern=r"^[0-9]{6}$")
+    code: str = Field(pattern=r"^[0-9]{8}$")
     new_password: str = Field(min_length=8, max_length=_MAX_PASSWORD_LEN)
 
 

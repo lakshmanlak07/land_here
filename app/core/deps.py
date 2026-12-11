@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_access_claims
 from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -26,11 +26,18 @@ def parse_subject_uuid(sub: str | None) -> uuid.UUID | None:
         return None
 
 
+def _version_ok(claims: dict, user: User) -> bool:
+    """Access tokens issued before the last password reset are dead. Tokens from
+    before this claim existed carry no `tv` and count as version 0."""
+    return claims.get("tv", 0) == (user.token_version or 0)
+
+
 def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    user_id = parse_subject_uuid(decode_access_token(token))
+    claims = decode_access_claims(token)
+    user_id = parse_subject_uuid(claims.get("sub") if claims else None)
     if user_id is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -40,6 +47,12 @@ def get_current_user(
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not _version_ok(claims, user):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return user
 
 
@@ -55,10 +68,12 @@ def get_current_user_optional(
     """
     if not token:
         return None
-    user_id = parse_subject_uuid(decode_access_token(token))
+    claims = decode_access_claims(token)
+    user_id = parse_subject_uuid(claims.get("sub") if claims else None)
     if user_id is None:
         return None
-    return db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(User.id == user_id).first()
+    return user if user is not None and _version_ok(claims, user) else None
 
 
 def user_has_pro(db: Session, user: User | None) -> bool:

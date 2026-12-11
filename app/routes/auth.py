@@ -51,13 +51,14 @@ _reset_limit      = rate_limiter("auth_pw_reset",   limit=10,  window_seconds=60
 _delete_limit     = rate_limiter("auth_delete",     limit=5,   window_seconds=60)
 
 
-def _token_pair(user_id, db: Session, *, family_id: uuid.UUID | None = None) -> TokenOut:
+def _token_pair(user: User, db: Session, *, family_id: uuid.UUID | None = None) -> TokenOut:
     """Issue an access + refresh token pair and record the refresh token's id.
 
     `family_id` continues an existing session lineage (rotation); omitting it
     starts a new one (fresh login). The row is what makes replay detectable —
     see app/models/refresh_token.py.
     """
+    user_id = user.id
     jti = uuid.uuid4()
     refresh_token, expires_at = create_refresh_token(user_id, jti=str(jti))
     db.add(
@@ -70,7 +71,7 @@ def _token_pair(user_id, db: Session, *, family_id: uuid.UUID | None = None) -> 
     )
     db.commit()
     return TokenOut(
-        access_token=create_access_token(user_id),
+        access_token=create_access_token(user_id, user.token_version or 0),
         refresh_token=refresh_token,
     )
 
@@ -140,7 +141,7 @@ def register(body: UserRegister, db: Session = Depends(get_db)):
         db.rollback()
         raise HTTPException(status_code=400, detail=_REGISTER_REJECTED)
     db.refresh(user)
-    return _token_pair(user.id, db)
+    return _token_pair(user, db)
 
 
 @router.post(
@@ -165,7 +166,7 @@ def login(body: UserLogin, db: Session = Depends(get_db)):
     password_ok = verify_password(body.password, hashed)
     if not user or not password_ok:
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    return _token_pair(user.id, db)
+    return _token_pair(user, db)
 
 
 @router.post(
@@ -232,7 +233,7 @@ def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
         _revoke_family(db, record.family_id)
         raise _INVALID_REFRESH
 
-    return _token_pair(user.id, db, family_id=record.family_id)
+    return _token_pair(user, db, family_id=record.family_id)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -275,12 +276,13 @@ def update_me(
     return current_user
 
 
-# ── Password reset (emailed 6-digit code) ─────────────────────────────────────
+# ── Password reset (emailed 8-digit code) ─────────────────────────────────────
 #
 # A code rather than a link: the app has no web page or deep link to land on,
-# and typing six digits into the app keeps the whole flow inside it. Six digits
-# is only 10^6, so each code allows RESET_MAX_ATTEMPTS guesses, lives
-# RESET_CODE_MINUTES, and both endpoints are rate limited per IP and per email.
+# and typing digits into the app keeps the whole flow inside it. Eight digits
+# (10^8) with RESET_MAX_ATTEMPTS guesses per code, at most 3 codes per email per
+# hour and per-IP limits, puts a year of sustained guessing at about 0.1%.
+RESET_CODE_DIGITS = 8
 RESET_CODE_MINUTES = 15
 RESET_MAX_ATTEMPTS = 5
 _RESET_REJECTED = HTTPException(status_code=400, detail="That code is wrong or has expired. Request a new one.")
@@ -312,7 +314,7 @@ def password_forgot(body: PasswordForgotRequest, background: BackgroundTasks, db
         db.query(PasswordReset).filter(
             PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None)
         ).update({"used_at": now}, synchronize_session=False)
-        code = f"{secrets.randbelow(10**6):06d}"
+        code = f"{secrets.randbelow(10**RESET_CODE_DIGITS):0{RESET_CODE_DIGITS}d}"
         db.add(PasswordReset(user_id=user.id, code_hash=_hash_code(code), expires_at=now + timedelta(minutes=RESET_CODE_MINUTES)))
         db.commit()
         background.add_task(
@@ -345,14 +347,28 @@ def password_reset(body: PasswordResetRequest, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     if record is None or _aware(record.expires_at) <= now:
         raise _RESET_REJECTED
+    # Count the guess before checking it, in one conditional UPDATE, so parallel
+    # requests cannot get more than RESET_MAX_ATTEMPTS guesses at one code.
+    live = (PasswordReset.id == record.id, PasswordReset.used_at.is_(None))
+    counted = db.query(PasswordReset).filter(*live, PasswordReset.attempts < RESET_MAX_ATTEMPTS).update(
+        {"attempts": PasswordReset.attempts + 1}, synchronize_session=False
+    )
+    db.commit()
+    if not counted:
+        raise _RESET_REJECTED
     if not hmac.compare_digest(record.code_hash, _hash_code(body.code)):
-        record.attempts += 1
-        if record.attempts >= RESET_MAX_ATTEMPTS:
-            record.used_at = now
+        db.query(PasswordReset).filter(*live, PasswordReset.attempts >= RESET_MAX_ATTEMPTS).update(
+            {"used_at": now}, synchronize_session=False
+        )
         db.commit()
         raise _RESET_REJECTED
-    record.used_at = now
+    # Spend the code exactly once, even if two correct requests race.
+    if not db.query(PasswordReset).filter(*live).update({"used_at": now}, synchronize_session=False):
+        db.rollback()
+        raise _RESET_REJECTED
     user.hashed_password = hash_password(body.new_password)
+    # Kills every access token issued before now (checked in app/core/deps.py).
+    user.token_version = (user.token_version or 0) + 1
     # A reset usually means the password may be known to someone else: end
     # every session, on every device.
     db.query(RefreshToken).filter(

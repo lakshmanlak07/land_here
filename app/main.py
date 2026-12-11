@@ -16,7 +16,11 @@ logger = logging.getLogger("landhere")
 if settings.SENTRY_DSN:
     import sentry_sdk
 
-    sentry_sdk.init(dsn=settings.SENTRY_DSN, environment=settings.ENV, send_default_pii=False, max_request_body_size="never", traces_sample_rate=0.0)
+    sentry_sdk.init(
+        dsn=settings.SENTRY_DSN, environment=settings.ENV, send_default_pii=False, max_request_body_size="never",
+        # Stack-frame variables would include passwords and reset codes.
+        include_local_variables=False, traces_sample_rate=0.0,
+    )
 
 from contextlib import asynccontextmanager
 

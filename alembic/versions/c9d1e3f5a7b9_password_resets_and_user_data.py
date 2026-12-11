@@ -5,6 +5,9 @@ Two user-owned tables, both deleted with the account (ON DELETE CASCADE):
 * password_resets: one-time emailed codes, stored only as SHA-256 hashes.
 * user_data: the student's opt-in account backup of on-phone data.
 
+Also users.token_version, bumped on password reset so access tokens issued
+before the reset stop working at once.
+
 Revision ID: c9d1e3f5a7b9
 Revises: b8c0d2e4f6a8
 Create Date: 2026-12-10 00:00:00.000000
@@ -21,6 +24,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    op.add_column("users", sa.Column("token_version", sa.Integer(), nullable=False, server_default="0"))
     op.create_table(
         "password_resets",
         sa.Column("id", sa.Uuid(), primary_key=True),
@@ -44,3 +48,4 @@ def downgrade() -> None:
     op.drop_table("user_data")
     op.drop_index("ix_password_resets_user_id", table_name="password_resets")
     op.drop_table("password_resets")
+    op.drop_column("users", "token_version")

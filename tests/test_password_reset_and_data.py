@@ -29,7 +29,7 @@ def _register(client, password="password123"):
 
 
 def _code(box) -> str:
-    return next(w for w in box[-1][2].split() if w.isdigit() and len(w) == 6)
+    return next(w for w in box[-1][2].split() if w.isdigit() and len(w) == 8)
 
 
 def test_forgot_is_identical_for_unknown_and_known_email(client, sent):
@@ -49,8 +49,9 @@ def test_reset_sets_password_revokes_sessions_and_is_single_use(client, sent):
     assert r.status_code == 204
     assert client.post("/auth/login", json={"email": email, "password": "password123"}).status_code == 401
     assert client.post("/auth/login", json={"email": email, "password": "brand-new-pass"}).status_code == 200
-    # The pre-reset refresh token no longer works.
+    # The pre-reset refresh AND access tokens no longer work.
     assert client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]}).status_code == 401
+    assert client.get("/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"}).status_code == 401
     # The code cannot be used twice.
     again = client.post("/auth/password/reset", json={"email": email, "code": code, "new_password": "another-pass"})
     assert again.status_code == 400
@@ -60,7 +61,7 @@ def test_wrong_guesses_burn_the_code(client, sent):
     email, _ = _register(client)
     client.post("/auth/password/forgot", json={"email": email})
     code = _code(sent)
-    wrong = f"{(int(code) + 1) % 10**6:06d}"
+    wrong = f"{(int(code) + 1) % 10**8:08d}"
     for _ in range(auth_routes.RESET_MAX_ATTEMPTS):
         assert client.post("/auth/password/reset", json={"email": email, "code": wrong, "new_password": "x-password"}).status_code == 400
     # Even the right code is dead now.
@@ -86,9 +87,9 @@ def test_new_request_kills_old_code_and_expired_codes_fail(client, sent):
 
 
 def test_reset_rejects_bad_shapes(client):
-    for body in ({"email": "a@b.co", "code": "12345", "new_password": "longenough"},
-                 {"email": "a@b.co", "code": "abcdef", "new_password": "longenough"},
-                 {"email": "a@b.co", "code": "123456", "new_password": "short"}):
+    for body in ({"email": "a@b.co", "code": "123456", "new_password": "longenough"},
+                 {"email": "a@b.co", "code": "abcdefgh", "new_password": "longenough"},
+                 {"email": "a@b.co", "code": "12345678", "new_password": "short"}):
         assert client.post("/auth/password/reset", json=body).status_code == 422
 
 
