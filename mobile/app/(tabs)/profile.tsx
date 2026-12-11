@@ -28,6 +28,7 @@ import {
   STORE_ACCOUNT_LABEL,
   verifyPurchaseForPlatform,
 } from '../../lib/purchaseStore';
+import { paywallHref } from '../../lib/pro';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -285,7 +286,7 @@ export default function ProfileScreen() {
               {!isPro ? (
                 <PressableScale
                   style={[s.row, { borderBottomColor: colors.border }]}
-                  onPress={() => router.push('/paywall')}
+                  onPress={() => router.push(paywallHref('direct'))}
                   accessibilityRole="button"
                   accessibilityLabel="See what LandHere Pro unlocks"
                 >

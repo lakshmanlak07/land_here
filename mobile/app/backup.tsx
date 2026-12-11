@@ -41,7 +41,7 @@ export default function BackupScreen() {
       else setNote('Sharing files is not available on this device.');
     } catch { setNote('Could not create the backup. Please try again.'); } finally { setBusy(false); }
   };
-  const pro = useProGate();
+  const pro = useProGate('account-copy');
   const toggleAuto = async (on: boolean) => {
     if (busy) return;
     // Keeping a copy is LandHere Pro (the server enforces it too). Turning it off and restoring are always free.

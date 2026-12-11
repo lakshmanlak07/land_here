@@ -20,7 +20,10 @@ import { PartnerLinks } from '../../components/PartnerLinks';
 import { checklistHtml, shareText, CHECKLIST_BY_ID, grouped, NO_EXTRA, progress, sanitizeExtra, withCustom, type TaskMeta } from '../../lib/checklists';
 
 /** Lists that show partner cards, and which placement. */
-const PARTNER_PLACEMENT: Record<string, string> = { taxes: 'tax', 'tax-packet': 'tax', 'bank-credit': 'money' };
+const PARTNER_PLACEMENT: Record<string, string> = {
+  taxes: 'tax', 'tax-packet': 'tax', 'bank-credit': 'money', 'credit-start': 'credit',
+  housing: 'housing', 'lease-check': 'housing', sim: 'phone', 'phone-sim': 'phone', esim: 'phone',
+};
 
 const FIELDS: { key: keyof TaskMeta; label: string; placeholder: string }[] = [
   { key: 'due', label: 'My deadline', placeholder: 'YYYY-MM-DD' },
@@ -61,7 +64,7 @@ export default function ChecklistScreen() {
   // Clears the home tile's "new" badge for this review of the rule changes.
   useEffect(() => { if (id === 'policy-updates') AsyncStorage.setItem(`policy-seen:${userId}`, JSON.stringify(POLICY_REVIEWED)).catch(() => {}); }, [id, userId]);
 
-  const pro = useProGate();
+  const pro = useProGate('checklist-pdf');
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const header = (title: string) => (
     <View style={[s.header, { paddingTop: insets.top + 8, borderBottomColor: colors.border }]}>

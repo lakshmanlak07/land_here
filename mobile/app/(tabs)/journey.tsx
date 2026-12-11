@@ -15,6 +15,7 @@ import { PressableScale } from '../../components/PressableScale';
 import { getCountryName } from '../../constants/countries';
 import { SkeletonCard } from '../../components/Skeleton';
 import type { JourneyOut, InfoStep } from '../../lib/types';
+import { paywallHref } from '../../lib/pro';
 
 const PHASE_META: Record<string, { label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
   // before_applying is one of the two free phases the API serves, so it needs a
@@ -411,7 +412,7 @@ export default function JourneyScreen() {
             <JourneyProGate
               lockedPhases={lockedPhases}
               colors={colors}
-              onUnlock={() => router.push('/paywall')}
+              onUnlock={() => router.push(paywallHref('direct'))}
             />
           ) : null}
         </View>

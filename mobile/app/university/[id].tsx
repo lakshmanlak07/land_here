@@ -20,6 +20,7 @@ import {
   formatScore, formatCurrency, formatPercent, formatCount, initials,
 } from '../../lib/format';
 import type { UniversityDetail } from '../../lib/types';
+import { paywallHref } from '../../lib/pro';
 
 function lookupLinks(name: string) {
   const lookup = (domain: string) =>
@@ -86,7 +87,7 @@ export default function UniversityDetailScreen() {
   // into the upsell rather than a dead error screen.
   const needsPro = isAxiosError(error) && error.response?.status === 403;
   useEffect(() => {
-    if (needsPro) router.replace('/paywall');
+    if (needsPro) router.replace(paywallHref('university'));
   }, [needsPro, router]);
 
   // Derive country from data; all current universities are US-sourced,

@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import { isAxiosError } from 'axios';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 // `finishTransaction` is taken from the root API rather than from the useIAP
@@ -39,6 +39,8 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { PressableScale } from '../components/PressableScale';
 import { getErrorMessage } from '../lib/api';
+import { logEvent, type ProFeature } from '../lib/pro';
+
 import {
   PRO_PRODUCT_ID,
   STORE_ACCOUNT_LABEL,
@@ -48,6 +50,17 @@ import {
 } from '../lib/purchaseStore';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/** Why the student is here, shown above the feature list. */
+const FROM_COPY: Partial<Record<ProFeature, string>> = {
+  vault: 'Adding to the document vault is part of Pro.',
+  calendar: 'Adding every date to your calendar is part of Pro.',
+  'checklist-pdf': 'Saving lists as PDFs is part of Pro.',
+  'path-pdf': 'Downloading your whole path as a PDF is part of Pro.',
+  'account-copy': 'Keeping a copy in your account is part of Pro.',
+  university: 'Full university pages are part of Pro.',
+  rankings: 'Every ranked university is part of Pro.',
+};
 
 /**
  * What Pro actually unlocks. Kept in step with the server gates in
@@ -91,6 +104,9 @@ export default function PaywallScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+
+  const from = (useLocalSearchParams<{ from?: string }>().from ?? 'direct') as ProFeature;
+  useEffect(() => { logEvent(`paywall_view:${from}`); }, [from]);
 
   const unlocked = useContentUnlocked();
   const refreshEntitlement = useRefreshEntitlement();
@@ -236,6 +252,7 @@ export default function PaywallScreen() {
 
   async function handlePurchase() {
     if (buying || restoring || !connected) return;
+    logEvent(`purchase_start:${from}`);
     setBuying(true);
     setStoreError(null);
     setStoreNotice(null);
@@ -376,6 +393,9 @@ export default function PaywallScreen() {
           <Text style={[st.heroTitle, { color: colors.textPrimary }]} accessibilityRole="header">
             Official steps are free.{'\n'}Pro saves you time.
           </Text>
+          {FROM_COPY[from] ? (
+            <Text style={[st.heroSub, { color: colors.primary, fontWeight: '700' }]}>{FROM_COPY[from]}</Text>
+          ) : null}
           <Text style={[st.heroSub, { color: colors.textSecondary }]}>
             Every visa and arrival step, checklist and tool stays free. Pro adds an
             account copy of your data, the document vault, calendar and PDF exports and

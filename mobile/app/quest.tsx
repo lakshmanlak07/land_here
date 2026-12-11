@@ -79,7 +79,7 @@ export default function QuestScreen() {
   const cost = costLeft(order, saved);
   const destName = user?.destination_country_code ? getCountryName(user.destination_country_code) : '';
   const heading = [destName && `To ${destName}`, campus.trim()].filter(Boolean).join(' · ');
-  const pro = useProGate();
+  const pro = useProGate('path-pdf');
   const download = async () => {
     setNote('');
     try {

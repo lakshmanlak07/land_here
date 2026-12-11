@@ -30,6 +30,7 @@ import { dayOf, level, streak } from '../../lib/gamify';
 // Fully-locked premium features (show a lock badge on their Home tile).
 // Rankings and Journey are NOT here — they have free previews (top 10 / first half).
 import type { JourneyOut, CountryOut, InfoStep } from '../../lib/types';
+import { RuleUpdates } from '../../components/RuleUpdates';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -329,6 +330,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={s.body}>
+          <RuleUpdates corridor={destCode || undefined} />
           {/* ───────── Momentum / journey card ───────── */}
           {user?.destination_country_code ? (
             <LinearGradient colors={CRIMSON_GRAD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.momentum}>

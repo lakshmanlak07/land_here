@@ -40,6 +40,34 @@ CATALOGUE: list[dict] = [
         "blurb": "Tax-return software for nonresidents (Form 8843, 1040-NR). "
         "Check first whether your university gives you free access.",
     },
+    {
+        "id": "amber",
+        "name": "amber",
+        "placements": ["housing"],
+        "blurb": "Student accommodation listings and booking. "
+        "Read the lease and cancellation terms, and check the place is real, before you pay anything.",
+    },
+    {
+        "id": "novacredit",
+        "name": "Nova Credit",
+        "placements": ["credit"],
+        "blurb": "Lets some newcomers use a credit report from their home country when applying with partner US lenders. "
+        "Supported countries and products vary.",
+    },
+    {
+        "id": "campussims",
+        "name": "campusSIMS",
+        "placements": ["phone"],
+        "blurb": "Ships a US SIM card before you travel so you have a number on arrival. "
+        "Compare plans with carriers near campus.",
+    },
+    {
+        "id": "forex",
+        "name": "Student forex card",
+        "placements": ["money"],
+        "blurb": "Prepaid forex card for spending abroad from India. "
+        "Compare markup, ATM fees and reload charges first.",
+    },
 ]
 
 

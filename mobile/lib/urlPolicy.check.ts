@@ -268,7 +268,7 @@ check('the journey gate is driven by the server response', () => {
   const code = readCode('app/(tabs)/journey.tsx');
   assert.ok(code.includes('locked_phases'), 'journey must read locked_phases from the API');
   assert.ok(code.includes('pro_required'), 'journey must read pro_required from the API');
-  assert.ok(code.includes('/paywall'), 'journey must offer the upgrade path');
+  assert.ok(code.includes('/paywall') || code.includes('paywallHref('), 'journey must offer the upgrade path');
   assert.ok(
     !/freeStepCount|totalSteps\s*\/\s*2/.test(code),
     'journey must not re-introduce client-side step slicing',
@@ -416,7 +416,7 @@ check('the paywall route exists under app/ and future/ no longer shadows it', ()
 check('a locked surface can reach the paywall', () => {
   const referrers: string[] = [];
   const visit = (rel: string, code: string) => {
-    if (rel !== 'app/paywall.tsx' && code.includes('/paywall')) referrers.push(rel);
+    if (rel !== 'app/paywall.tsx' && (code.includes('/paywall') || code.includes('paywallHref('))) referrers.push(rel);
   };
   eachSource('app', visit);
   eachSource('components', visit);

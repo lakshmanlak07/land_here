@@ -17,6 +17,7 @@ import { PressableScale } from '../../components/PressableScale';
 import { formatScore, formatCurrencyCompact, initials } from '../../lib/format';
 import { useContentUnlocked } from '../../lib/purchaseStore';
 import type { UniversityListItem, UniversityListPage } from '../../lib/types';
+import { paywallHref } from '../../lib/pro';
 
 const PAGE_SIZE = 20;
 
@@ -321,7 +322,7 @@ export default function RankingsScreen() {
                 <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.lg }} />
               ) : showProUpsell ? (
                 <PressableScale
-                  onPress={() => router.push('/paywall')}
+                  onPress={() => router.push(paywallHref('rankings'))}
                   style={[s.proUpsell, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   accessibilityRole="button"
                   accessibilityLabel="See all ranked universities with LandHere Pro"

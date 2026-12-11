@@ -22,7 +22,7 @@ export default function TimelineScreen() {
   const [events, setEvents] = useState<TimelineEvent[] | null>(null);
   const [note, setNote] = useState('');
   const today = dayOf(new Date());
-  const pro = useProGate();
+  const pro = useProGate('calendar');
 
   useFocusEffect(useCallback(() => {
     let alive = true;

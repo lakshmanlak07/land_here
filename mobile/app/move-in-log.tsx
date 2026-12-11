@@ -34,7 +34,7 @@ export default function MoveInLogScreen() {
   const router = useRouter();
   const vault = useLocalSearchParams<{ kind?: string }>().kind === 'vault';
   // Adding to the vault is LandHere Pro. Viewing, exporting and deleting never are, so losing Pro never locks anyone out of their own files.
-  const pro = useProGate();
+  const pro = useProGate('vault');
   const addGate = (fn: () => void) => (vault ? pro.gate(fn) : fn);
   const [shots, setShots, loaded] = useSavedState<Shot[]>(vault ? 'doc-vault' : 'move-in-log', [], valid);
   const [open, setOpen] = useState(!vault);
