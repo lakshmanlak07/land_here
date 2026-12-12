@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Linking, ScrollView } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -14,12 +14,19 @@ import {
   type WorkHoursEntry,
 } from '../constants/workRules';
 
+
 /**
  * Work hours — student work limits by destination country.
  *
  * A glanceable guide pulling its data from the canonical WORK_RULES_BY_COUNTRY
  * (verified official sources). Each card links out to that country's official
  * immigration page so the user can confirm current limits.
+ *
+ * FREE for everyone. This screen was behind the old paid tier (FREE_COUNT = 0,
+ * i.e. entirely locked); under the current product split work-hour rules are
+ * free and there is no gate here at all. The content is bundled in
+ * constants/workRules.ts, so a gate here could never have been more than
+ * cosmetic anyway.
  */
 export default function WorkHoursScreen() {
   const { colors, spacing, isDark, toggleTheme } = useTheme();
@@ -34,15 +41,27 @@ export default function WorkHoursScreen() {
         style={[s.hero, { paddingTop: insets.top + 12 }]}
       >
         <View style={s.heroTop}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={s.glassBtn}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+            hitSlop={10}
+            style={s.glassBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
             <Ionicons name="chevron-back" size={18} color="#fff" />
           </Pressable>
-          <Pressable onPress={toggleTheme} hitSlop={10} style={s.glassBtn}>
+          <Pressable
+            onPress={toggleTheme}
+            hitSlop={10}
+            style={s.glassBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
             <Ionicons name={isDark ? 'sunny' : 'moon'} size={18} color="#fff" />
           </Pressable>
         </View>
         <Text style={s.heroTitle}>Work hours</Text>
-        <Text style={s.heroSub}>How much you can earn while you study</Text>
+        <Text style={s.heroSub}>Student work limits by country</Text>
       </LinearGradient>
 
       <ScrollView
@@ -64,7 +83,7 @@ function CountryCard({ entry }: { entry: WorkHoursEntry }) {
   const okInk = isDark ? '#46C88A' : '#1E8A5A';
 
   return (
-    <Card onPress={rule ? () => Linking.openURL(rule.source.url) : undefined} style={{ marginBottom: spacing.md }}>
+    <Card onPress={rule ? () => Linking.openURL(rule.source.url).catch(() => {}) : undefined} style={{ marginBottom: spacing.md }}>
       <View style={s.cardHead}>
         <View style={[s.tile, { backgroundColor: entry.accent }]}>
           <Text style={s.tileText}>{entry.badge}</Text>
@@ -77,20 +96,22 @@ function CountryCard({ entry }: { entry: WorkHoursEntry }) {
 
       <View style={s.stats}>
         <View style={[s.stat, { backgroundColor: colors.primarySubtle }]}>
-          <Text style={[s.statLabel, { color: colors.primary }]}>DURING TERM</Text>
+          <Text style={[s.statLabel, { color: colors.primary }]}>TERM TIME</Text>
           <Text style={[s.statValue, { color: colors.textPrimary }]}>{entry.term}</Text>
         </View>
         <View style={[s.stat, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1 }]}>
-          <Text style={[s.statLabel, { color: colors.textTertiary }]}>DURING BREAKS</Text>
+          <Text style={[s.statLabel, { color: colors.textTertiary }]}>HOLIDAY</Text>
           <Text style={[s.statValue, { color: colors.textPrimary }]}>{entry.breaks}</Text>
         </View>
       </View>
 
       <View style={s.pills}>
-        <View style={[s.pill, { backgroundColor: withAlpha(okInk, isDark ? 0.16 : 0.14) }]}>
-          <Ionicons name="checkmark" size={12} color={okInk} />
-          <Text style={[s.pillText, { color: okInk }]}>Verified</Text>
-        </View>
+        {entry.verified && (
+          <View style={[s.pill, { backgroundColor: withAlpha(okInk, isDark ? 0.16 : 0.14) }]}>
+            <Ionicons name="checkmark" size={12} color={okInk} />
+            <Text style={[s.pillText, { color: okInk }]}>Verified</Text>
+          </View>
+        )}
         {rule && (
           <View style={[s.pill, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderWidth: 1 }]}>
             <Ionicons name="open-outline" size={12} color={colors.textSecondary} />

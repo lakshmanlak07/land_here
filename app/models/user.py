@@ -23,6 +23,8 @@ class User(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
     )
+    # Bumped on password reset; access tokens carry it as `tv` (app/core/deps.py).
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     # Onboarding profile (all nullable — populated post-signup, never required).
     stage: Mapped[str | None] = mapped_column(String(20))

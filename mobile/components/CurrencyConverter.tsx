@@ -50,7 +50,7 @@ function formatMoney(value: number): string {
 }
 
 export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
-  const { colors, spacing, radius, isDark } = useTheme();
+  const { colors, spacing, radius } = useTheme();
   const [amount, setAmount] = useState('1000');
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(defaultTo);
@@ -88,7 +88,12 @@ export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
       <View style={s.block}>
         <View style={s.blockHead}>
           <Text style={[s.blockLabel, { color: colors.textTertiary }]}>YOU HAVE</Text>
-          <Pressable style={[s.curPill, { backgroundColor: colors.primarySubtle }]} onPress={() => setPicking('from')}>
+          <Pressable
+            style={[s.curPill, { backgroundColor: colors.primarySubtle }]}
+            onPress={() => setPicking('from')}
+            accessibilityRole="button"
+            accessibilityLabel={`Change the currency you have, currently ${from}`}
+          >
             <Text style={[s.curPillText, { color: colors.primary }]}>{from}</Text>
             <Ionicons name="chevron-down" size={12} color={colors.primary} />
           </Pressable>
@@ -98,9 +103,16 @@ export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
           <TextInput
             style={[s.amountInput, { color: colors.textPrimary }]}
             value={amount}
-            onChangeText={(t) => setAmount(t.replace(/[^0-9.]/g, ''))}
+            onChangeText={(t) => {
+              // Digits + at most one decimal point (a second '.' would silently
+              // parse as NaN and show '—' with no explanation).
+              const cleaned = t.replace(/[^0-9.]/g, '');
+              const firstDot = cleaned.indexOf('.');
+              setAmount(firstDot === -1 ? cleaned : cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, ''));
+            }}
             keyboardType="decimal-pad"
             placeholder="0"
+            accessibilityLabel="Amount to convert"
             placeholderTextColor={colors.textTertiary}
             maxLength={12}
           />
@@ -109,7 +121,13 @@ export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
 
       {/* Divider + swap */}
       <View style={[s.divider, { backgroundColor: colors.border }]}>
-        <Pressable style={[s.swapBtn, { backgroundColor: colors.primary }]} onPress={swap} hitSlop={8}>
+        <Pressable
+          style={[s.swapBtn, { backgroundColor: colors.primary }]}
+          onPress={swap}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Swap the two currencies"
+        >
           <Ionicons name="swap-vertical" size={18} color="#fff" />
         </Pressable>
       </View>
@@ -117,8 +135,13 @@ export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
       {/* THEY GET */}
       <View style={[s.block, s.toBlock, { backgroundColor: colors.primarySubtle }]}>
         <View style={s.blockHead}>
-          <Text style={[s.blockLabel, { color: colors.primary }]}>THEY GET</Text>
-          <Pressable style={[s.curPill, { backgroundColor: colors.surface }]} onPress={() => setPicking('to')}>
+          <Text style={[s.blockLabel, { color: colors.primary }]}>CONVERTS TO</Text>
+          <Pressable
+            style={[s.curPill, { backgroundColor: colors.surface }]}
+            onPress={() => setPicking('to')}
+            accessibilityRole="button"
+            accessibilityLabel={`Change the target currency, currently ${to}`}
+          >
             <Text style={[s.curPillText, { color: colors.textPrimary }]}>{to}</Text>
             <Ionicons name="chevron-down" size={12} color={colors.textSecondary} />
           </Pressable>
@@ -128,7 +151,7 @@ export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
           {isLoading ? (
             <ActivityIndicator color={colors.primary} style={{ marginTop: 8 }} />
           ) : isError ? (
-            <Pressable onPress={() => refetch()}><Text style={[s.errorText, { color: colors.danger }]}>Rates unavailable — tap to retry</Text></Pressable>
+            <Pressable onPress={() => refetch()} accessibilityRole="button" accessibilityLabel="Retry loading exchange rates"><Text style={[s.errorText, { color: colors.danger }]}>Rates unavailable — tap to retry</Text></Pressable>
           ) : (
             <Text style={[s.resultValue, { color: colors.textPrimary }]}>{converted === null ? '—' : formatMoney(converted)}</Text>
           )}
@@ -150,6 +173,9 @@ export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
             <Pressable
               key={v}
               onPress={() => setAmount(String(v))}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Set amount to ${v}`}
               style={[s.quickChip, active ? { backgroundColor: colors.primary } : { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}
             >
               <Text style={[s.quickText, { color: active ? '#fff' : colors.textSecondary }]}>{v.toLocaleString('en-US')}</Text>
@@ -187,7 +213,7 @@ export function CurrencyConverter({ defaultFrom, defaultTo }: Props) {
           <Pressable style={[s.modalSheet, { backgroundColor: colors.bg }]} onPress={() => {}}>
             <View style={[s.modalHeader, { borderBottomColor: colors.border }]}>
               <Text style={[s.modalTitle, { color: colors.textPrimary }]}>Select {picking === 'from' ? '“from”' : '“to”'} currency</Text>
-              <Pressable onPress={() => setPicking(null)} hitSlop={10}><Ionicons name="close" size={22} color={colors.textSecondary} /></Pressable>
+              <Pressable onPress={() => setPicking(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close currency picker"><Ionicons name="close" size={22} color={colors.textSecondary} /></Pressable>
             </View>
             <FlatList
               data={CURRENCIES}

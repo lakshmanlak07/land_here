@@ -1,20 +1,39 @@
 import React, { useState } from 'react';
 import {
-  View, Text, Pressable, StyleSheet, Switch, ScrollView,
-  Modal, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform,
+  View, Text, StyleSheet, Switch, ScrollView,
+  Modal, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Linking, Alert,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useAuthStore } from '../../lib/store';
 import { useProgressStore } from '../../lib/progressStore';
 import { useTheme } from '../../context/ThemeContext';
 import { IconBadge } from '../../components/IconBadge';
+import { PressableScale } from '../../components/PressableScale';
+import { FadeInView } from '../../components/FadeInView';
 import { withAlpha } from '../../lib/color';
+import { duration } from '../../lib/motion';
 import api, { getErrorMessage } from '../../lib/api';
+import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../../lib/config';
+import { getCountryName } from '../../constants/countries';
+import { getAvailablePurchases, restorePurchases } from 'expo-iap';
+import {
+  PRO_PRODUCT_ID,
+  useContentUnlocked,
+  useRefreshEntitlement,
+  STORE_ACCOUNT_LABEL,
+  verifyPurchaseForPlatform,
+} from '../../lib/purchaseStore';
+import { paywallHref } from '../../lib/pro';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+
+// Support contact — App Store requires a working support email.
+const SUPPORT_EMAIL = 'lakshmanlak07@gmail.com';
 
 function InfoRow({
   icon, accent, label, value, last,
@@ -41,6 +60,10 @@ export default function ProfileScreen() {
   const logout = useAuthStore((st) => st.logout);
   const router = useRouter();
 
+  const isPro = useContentUnlocked();
+  const refreshEntitlement = useRefreshEntitlement();
+  const [restoring, setRestoring] = useState(false);
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -57,18 +80,95 @@ export default function ProfileScreen() {
       await api.delete('/account', { data: { password } });
       logout();
       useProgressStore.setState({ completedIds: {} });
+      AsyncStorage.removeItem('journey_completed_ids').catch(() => {});
       setConfirmOpen(false);
       router.replace('/(auth)/login');
     } catch (e) {
       setError(getErrorMessage(e, 'Could not delete your account. Please try again.'));
+      setPassword(''); // Clear password so user re-enters it after a failure
     } finally {
       setDeleting(false);
     }
   }
 
   function handleLogout() {
+    useProgressStore.setState({ completedIds: {} });
+    AsyncStorage.removeItem('journey_completed_ids').catch(() => {});
     logout();
     router.replace('/(auth)/login');
+  }
+
+  // Open the device mail client to the support inbox. Bug reports include
+  // a prefilled body with app version and platform for easier triage.
+  // Opens a configured external URL. The URL is validated at build time
+  // (lib/config.ts), so a missing value here means a dev build — say so rather
+  // than failing silently on a tap.
+  async function openExternal(url: string | undefined, label: string) {
+    if (!url) {
+      Alert.alert(`${label} unavailable`, 'This link is not configured in this build.');
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(`Couldn't open ${label}`, url);
+    }
+  }
+
+  /**
+   * Restore a previous LandHere Pro purchase.
+   *
+   * Asks the platform store for this account's past purchases, then submits each
+   * matching one to the server for verification — the same path a fresh
+   * purchase uses. Nothing is granted locally, so a restore that the server
+   * rejects leaves the account unentitled, which is the correct outcome.
+   */
+  async function handleRestorePurchases() {
+    if (restoring) return;
+    setRestoring(true);
+    try {
+      await restorePurchases();
+      const owned = await getAvailablePurchases();
+      const match = (owned ?? []).find((p) => p.productId === PRO_PRODUCT_ID);
+      if (!match?.purchaseToken) {
+        Alert.alert(
+          'No purchase found',
+          `We couldn't find a LandHere Pro purchase for this ${STORE_ACCOUNT_LABEL}.`,
+        );
+        return;
+      }
+      const entitlement = await verifyPurchaseForPlatform(match.purchaseToken);
+      await refreshEntitlement();
+      Alert.alert(
+        entitlement.pro ? 'LandHere Pro restored' : 'Purchase not active',
+        entitlement.pro
+          ? 'Your purchase is active on this account.'
+          : 'That purchase is no longer active. If you believe this is wrong, contact support.',
+      );
+    } catch (e) {
+      Alert.alert('Restore failed', getErrorMessage(e, 'We could not reach the store. Please try again.'));
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  async function openSupportMail(subject: string) {
+    const isBugReport = subject.toLowerCase().includes('bug');
+    const version = Constants.expoConfig?.version ?? '?';
+    const body = isBugReport
+      ? `\n\n---\nApp version: ${version}\nPlatform: ${Platform.OS} ${Platform.Version}\n`
+      : '';
+    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      // No mail client / unsupported — tell the user instead of failing
+      // silently, and surface the address so they can still reach support.
+      Alert.alert(
+        'No email app available',
+        `Please email us directly at ${SUPPORT_EMAIL}`,
+      );
+    }
   }
 
   const initials = user?.full_name
@@ -83,46 +183,50 @@ export default function ProfileScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {/* ───────── Crimson identity hero ───────── */}
-        <LinearGradient
-          colors={(isDark ? ['#A4133C', '#5E0C26', colors.bg] : ['#A4133C', '#981236', colors.bg]) as [string, string, string]}
-          locations={[0, 0.6, 1]}
-          style={[s.hero, { paddingTop: insets.top + 18 }]}
-        >
-          <View style={s.heroRow}>
-            <View style={s.avatar}>
-              <Text style={s.avatarText}>{initials}</Text>
+        <FadeInView>
+          <LinearGradient
+            colors={(isDark ? ['#A4133C', '#5E0C26', colors.bg] : ['#A4133C', '#981236', colors.bg]) as [string, string, string]}
+            locations={[0, 0.6, 1]}
+            style={[s.hero, { paddingTop: insets.top + 18 }]}
+          >
+            <View style={s.heroRow}>
+              <View style={s.avatar}>
+                <Text style={s.avatarText}>{initials}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={s.name} numberOfLines={1}>{user?.full_name ?? 'Student'}</Text>
+                </View>
+                <Text style={s.email} numberOfLines={1}>{user?.email}</Text>
+              </View>
             </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.name} numberOfLines={1}>{user?.full_name ?? 'Student'}</Text>
-              <Text style={s.email} numberOfLines={1}>{user?.email}</Text>
+            <View style={s.statRow}>
+              <View style={s.statTile}>
+                <Text style={s.statLabel}>Destination</Text>
+                <Text style={s.statValue}>{destination ? getCountryName(destination) : 'Not set'}</Text>
+              </View>
+              <View style={s.statTile}>
+                <Text style={s.statLabel}>Origin</Text>
+                <Text style={s.statValue}>{origin ? getCountryName(origin) : 'Not set'}</Text>
+              </View>
             </View>
-          </View>
-          <View style={s.statRow}>
-            <View style={s.statTile}>
-              <Text style={s.statLabel}>Destination</Text>
-              <Text style={s.statValue}>{destination ?? 'Not set'}</Text>
-            </View>
-            <View style={s.statTile}>
-              <Text style={s.statLabel}>Origin</Text>
-              <Text style={s.statValue}>{origin ?? 'Not set'}</Text>
-            </View>
-          </View>
-        </LinearGradient>
+          </LinearGradient>
+        </FadeInView>
 
         <View style={{ padding: spacing.lg, gap: 22 }}>
           {/* Account */}
-          <View>
+          <FadeInView delay={duration.fast}>
             <Text style={[s.sectionLabel, { color: colors.textTertiary }]}>ACCOUNT</Text>
             <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <InfoRow icon="person-outline" accent={colors.primary} label="Full name" value={user?.full_name} />
               <InfoRow icon="mail-outline" accent={colors.after_acceptance} label="Email" value={user?.email} />
-              <InfoRow icon="location-outline" accent={colors.before_departure} label="Origin" value={origin} />
-              <InfoRow icon="airplane-outline" accent={colors.visa_process} label="Destination" value={destination} last />
+              <InfoRow icon="location-outline" accent={colors.before_departure} label="Origin" value={origin ? getCountryName(origin) : undefined} />
+              <InfoRow icon="airplane-outline" accent={colors.visa_process} label="Destination" value={destination ? getCountryName(destination) : undefined} last />
             </View>
-          </View>
+          </FadeInView>
 
           {/* Preferences */}
-          <View>
+          <FadeInView delay={duration.fast * 2}>
             <Text style={[s.sectionLabel, { color: colors.textTertiary }]}>PREFERENCES</Text>
             <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={[s.row, { borderBottomWidth: 0 }]}>
@@ -131,29 +235,143 @@ export default function ProfileScreen() {
                 <Switch value={isDark} onValueChange={toggleTheme} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#fff" />
               </View>
             </View>
-          </View>
+          </FadeInView>
+
+          {/* Support */}
+          <FadeInView delay={duration.fast * 2.5}>
+            <Text style={[s.sectionLabel, { color: colors.textTertiary }]}>SUPPORT</Text>
+            <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <PressableScale
+                style={[s.row, { borderBottomColor: colors.border }]}
+                onPress={() => openSupportMail('LandHere support')}
+                accessibilityRole="button"
+                accessibilityLabel="Contact support by email"
+              >
+                <IconBadge icon="help-buoy-outline" color={colors.primary} tone="soft" size={34} style={{ marginRight: spacing.md }} />
+                <Text style={[s.rowLabel, { color: colors.textPrimary }]}>Contact Support</Text>
+                <Ionicons name="open-outline" size={18} color={colors.textTertiary} />
+              </PressableScale>
+              <PressableScale
+                style={[s.row, { borderBottomWidth: 0 }]}
+                onPress={() => openSupportMail('LandHere bug report')}
+                accessibilityRole="button"
+                accessibilityLabel="Report a bug by email"
+              >
+                <IconBadge icon="bug-outline" color={colors.after_acceptance} tone="soft" size={34} style={{ marginRight: spacing.md }} />
+                <Text style={[s.rowLabel, { color: colors.textPrimary }]}>Report a bug</Text>
+                <Ionicons name="open-outline" size={18} color={colors.textTertiary} />
+              </PressableScale>
+            </View>
+          </FadeInView>
+
+          {/* LandHere Pro — Apple requires a restore path for non-consumables
+              that is reachable without buying anything, so it lives here as
+              well as on the paywall. Restore submits Apple's signed
+              transaction to the server; the device never grants Pro itself. */}
+          <FadeInView delay={duration.fast * 2.625}>
+            <Text style={[s.sectionLabel, { color: colors.textTertiary }]}>LANDHERE PRO</Text>
+            <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[s.row, { borderBottomColor: colors.border }]}>
+                <IconBadge
+                  icon={isPro ? 'checkmark-circle-outline' : 'lock-closed-outline'}
+                  color={colors.primary}
+                  tone="soft"
+                  size={34}
+                  style={{ marginRight: spacing.md }}
+                />
+                <Text style={[s.rowLabel, { color: colors.textPrimary }]}>
+                  {isPro ? 'LandHere Pro active' : 'LandHere Pro'}
+                </Text>
+              </View>
+              {!isPro ? (
+                <PressableScale
+                  style={[s.row, { borderBottomColor: colors.border }]}
+                  onPress={() => router.push(paywallHref('direct'))}
+                  accessibilityRole="button"
+                  accessibilityLabel="See what LandHere Pro unlocks"
+                >
+                  <IconBadge icon="sparkles-outline" color={colors.primary} tone="soft" size={34} style={{ marginRight: spacing.md }} />
+                  <Text style={[s.rowLabel, { color: colors.textPrimary }]}>See what Pro unlocks</Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                </PressableScale>
+              ) : null}
+              <PressableScale
+                style={[s.row, { borderBottomWidth: 0 }]}
+                onPress={handleRestorePurchases}
+                disabled={restoring}
+                accessibilityRole="button"
+                accessibilityLabel="Restore a previous LandHere Pro purchase"
+                accessibilityState={{ disabled: restoring, busy: restoring }}
+              >
+                <IconBadge icon="refresh-outline" color={colors.primary} tone="soft" size={34} style={{ marginRight: spacing.md }} />
+                <Text style={[s.rowLabel, { color: colors.textPrimary }]}>Restore Purchases</Text>
+                {restoring ? (
+                  <ActivityIndicator size="small" color={colors.textTertiary} />
+                ) : (
+                  <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                )}
+              </PressableScale>
+            </View>
+          </FadeInView>
+
+          {/* Legal — App Store requires reachable privacy policy and terms. */}
+          <FadeInView delay={duration.fast * 2.75}>
+            <Text style={[s.sectionLabel, { color: colors.textTertiary }]}>LEGAL</Text>
+            <View style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <PressableScale
+                style={[s.row, { borderBottomColor: colors.border }]}
+                onPress={() => openExternal(PRIVACY_POLICY_URL, 'Privacy Policy')}
+                accessibilityRole="link"
+                accessibilityLabel="Open the privacy policy"
+              >
+                <IconBadge icon="shield-checkmark-outline" color={colors.primary} tone="soft" size={34} style={{ marginRight: spacing.md }} />
+                <Text style={[s.rowLabel, { color: colors.textPrimary }]}>Privacy Policy</Text>
+                <Ionicons name="open-outline" size={18} color={colors.textTertiary} />
+              </PressableScale>
+              <PressableScale
+                style={[s.row, { borderBottomColor: colors.border }]}
+                onPress={() => openExternal(TERMS_URL, 'Terms of Service')}
+                accessibilityRole="link"
+                accessibilityLabel="Open the terms of service"
+              >
+                <IconBadge icon="document-text-outline" color={colors.primary} tone="soft" size={34} style={{ marginRight: spacing.md }} />
+                <Text style={[s.rowLabel, { color: colors.textPrimary }]}>Terms of Service</Text>
+                <Ionicons name="open-outline" size={18} color={colors.textTertiary} />
+              </PressableScale>
+              <PressableScale
+                style={[s.row, { borderBottomWidth: 0 }]}
+                onPress={() => openExternal(SUPPORT_URL, 'Support')}
+                accessibilityRole="link"
+                accessibilityLabel="Open the support site"
+              >
+                <IconBadge icon="globe-outline" color={colors.primary} tone="soft" size={34} style={{ marginRight: spacing.md }} />
+                <Text style={[s.rowLabel, { color: colors.textPrimary }]}>Support Site</Text>
+                <Ionicons name="open-outline" size={18} color={colors.textTertiary} />
+              </PressableScale>
+            </View>
+          </FadeInView>
 
           {/* Danger zone */}
-          <View>
+          <FadeInView delay={duration.fast * 3}>
             <Text style={[s.sectionLabel, { color: colors.danger }]}>DANGER ZONE</Text>
             <View style={[s.card, { backgroundColor: colors.surface, borderColor: withAlpha(colors.danger, 0.3) }]}>
-              <Pressable style={[s.row, { borderBottomColor: colors.border }]} onPress={handleLogout}>
+              <PressableScale style={[s.row, { borderBottomColor: colors.border }]} onPress={handleLogout} accessibilityRole="button" accessibilityLabel="Sign out">
                 <IconBadge icon="log-out-outline" color={colors.textSecondary} tone="soft" size={34} style={{ marginRight: spacing.md }} />
                 <Text style={[s.rowLabel, { color: colors.textPrimary, fontWeight: '700' }]}>Sign out</Text>
-              </Pressable>
-              <Pressable style={[s.row, { borderBottomWidth: 0, alignItems: 'flex-start' }]} onPress={openDeleteConfirm} accessibilityRole="button">
+              </PressableScale>
+              <PressableScale style={[s.row, { borderBottomWidth: 0, alignItems: 'flex-start' }]} onPress={openDeleteConfirm} accessibilityRole="button">
                 <IconBadge icon="trash-outline" color={colors.danger} tone="soft" size={34} style={{ marginRight: spacing.md }} />
                 <View style={{ flex: 1 }}>
                   <Text style={[s.rowLabel, { color: colors.danger, fontWeight: '700' }]}>Delete account</Text>
                   <Text style={[s.rowHint, { color: colors.textTertiary }]}>
-                    Permanently erases your journey and data. This can't be undone.
+                    Permanently deletes your account and all associated data. This cannot be undone.
                   </Text>
                 </View>
-              </Pressable>
+              </PressableScale>
             </View>
-          </View>
+          </FadeInView>
 
-          <Text style={[s.version, { color: colors.textTertiary }]}>LandHere · v1.0.0</Text>
+          <Text style={[s.version, { color: colors.textTertiary }]}>LandHere · v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
         </View>
       </ScrollView>
 
@@ -166,7 +384,7 @@ export default function ProfileScreen() {
             </View>
             <Text style={[s.modalTitle, { color: colors.textPrimary }]}>Delete account?</Text>
             <Text style={[s.modalBody, { color: colors.textSecondary }]}>
-              This is <Text style={{ fontWeight: '800' }}>permanent and cannot be undone</Text>. Your account and all
+              This action is <Text style={{ fontWeight: '800' }}>permanent and cannot be undone</Text>. Your account and all
               associated data will be erased immediately. Enter your password to confirm.
             </Text>
             <TextInput
@@ -184,16 +402,16 @@ export default function ProfileScreen() {
             />
             {error && <Text style={[s.modalError, { color: colors.danger }]}>{error}</Text>}
             <View style={s.modalActions}>
-              <Pressable style={[s.modalBtn, { borderColor: colors.border, borderWidth: 1.5 }]} onPress={closeDeleteConfirm} disabled={deleting}>
+              <PressableScale style={[s.modalBtn, { borderColor: colors.border, borderWidth: 1.5 }]} onPress={closeDeleteConfirm} disabled={deleting}>
                 <Text style={[s.modalBtnText, { color: colors.textSecondary }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
+              </PressableScale>
+              <PressableScale
                 style={[s.modalBtn, { backgroundColor: colors.danger }, (!password || deleting) && { opacity: 0.5 }]}
                 onPress={handleDeleteAccount}
                 disabled={!password || deleting}
               >
                 {deleting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={[s.modalBtnText, { color: '#fff' }]}>Delete</Text>}
-              </Pressable>
+              </PressableScale>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -241,7 +459,7 @@ function styles(
     modalInput: { width: '100%', borderWidth: 1.5, borderRadius: radius.button, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
     modalError: { fontSize: 13, fontWeight: '600', marginTop: 10, textAlign: 'center', width: '100%' },
     modalActions: { flexDirection: 'row', gap: 12, marginTop: 18, width: '100%' },
-    modalBtn: { flex: 1, paddingVertical: 13, alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: radius.button },
-    modalBtnText: { fontSize: 15, fontWeight: '700' },
+    modalBtn: { flex: 1, paddingVertical: 13, alignItems: 'center', borderRadius: radius.button },
+    modalBtnText: { fontSize: 15, fontWeight: '800' },
   });
 }

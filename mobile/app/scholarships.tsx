@@ -1,13 +1,25 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Linking, ScrollView } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { PressableScale } from '../components/PressableScale';
 import { SCHOLARSHIP_SOURCES, SCHOLARSHIP_DISCLAIMER } from '../constants/scholarshipSources';
 
+
+/**
+ * Scholarships — a directory of official funding sources.
+ *
+ * FREE for everyone. Under the old paid tier this screen showed nothing at all
+ * to free users (`freeCount = 0`, an empty list plus a locked preview); the
+ * current product split makes the whole directory free, so the gate, its ghost
+ * cards, and the region-chip suppression are all gone.
+ *
+ * We link only to official sources — never to aggregators — which is the
+ * promise the note below makes and the reason every card says where it opens.
+ */
 export default function ScholarshipsScreen() {
   const { colors, spacing, radius, isDark, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -30,15 +42,27 @@ export default function ScholarshipsScreen() {
         style={[s.hero, { paddingTop: insets.top + 12 }]}
       >
         <View style={s.heroTop}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={s.glassBtn}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+            hitSlop={10}
+            style={s.glassBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
             <Ionicons name="chevron-back" size={18} color="#fff" />
           </Pressable>
-          <Pressable onPress={toggleTheme} hitSlop={10} style={s.glassBtn}>
+          <Pressable
+            onPress={toggleTheme}
+            hitSlop={10}
+            style={s.glassBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
             <Ionicons name={isDark ? 'sunny' : 'moon'} size={18} color="#fff" />
           </Pressable>
         </View>
         <Text style={s.heroTitle}>Scholarships</Text>
-        <Text style={s.heroSub}>Funding for international students</Text>
+        <Text style={s.heroSub}>Official funding for international students</Text>
       </LinearGradient>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxl }}>
@@ -48,11 +72,10 @@ export default function ScholarshipsScreen() {
             <Ionicons name="information-circle-outline" size={17} color={colors.primary} />
           </View>
           <Text style={[s.noteText, { color: colors.textSecondary }]}>
-            We link only to <Text style={{ fontWeight: '700', color: colors.textPrimary }}>official sources</Text>. {SCHOLARSHIP_DISCLAIMER}
+            We link exclusively to <Text style={{ fontWeight: '700', color: colors.textPrimary }}>official sources</Text>. {SCHOLARSHIP_DISCLAIMER}
           </Text>
         </View>
 
-        {/* Region chips */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipsRow}>
           {chips.map((label) => {
             const active = region === label;
@@ -60,7 +83,11 @@ export default function ScholarshipsScreen() {
               <Pressable
                 key={label}
                 onPress={() => setRegion(label)}
+                hitSlop={6}
                 style={[s.chip, active ? { backgroundColor: colors.primary, ...s.chipActiveShadow } : { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: active }}
               >
                 <Text style={[s.chipText, { color: active ? '#fff' : colors.textSecondary, fontWeight: active ? '800' : '700' }]}>{label}</Text>
               </Pressable>
@@ -72,9 +99,14 @@ export default function ScholarshipsScreen() {
         <View style={s.list}>
           {items.map((item) => (
             <PressableScale
-              key={item.url}
+              // Some official sources (e.g. Fulbright) are deliberately listed
+              // under more than one region, so the URL alone isn't unique in the
+              // "All" view. Qualify the key with the region group, which is.
+              key={`${item.region}-${item.url}`}
               style={[s.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              onPress={() => Linking.openURL(item.url)}
+              onPress={() => Linking.openURL(item.url).catch(() => {})}
+              accessibilityRole="link"
+              accessibilityLabel={`${item.name}. ${item.region}. Opens the official source.`}
             >
               <View style={s.cardTop}>
                 <View style={[s.regionPill, { backgroundColor: colors.primarySubtle }]}>

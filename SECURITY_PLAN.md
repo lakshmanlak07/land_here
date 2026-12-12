@@ -2,7 +2,7 @@
 
 **Status:** Planning document only. Nothing here has been implemented. This is a
 prioritized, ready-to-execute plan based on a read-only review of the codebase on
-2026-06-16. Each item lists the risk, the fix, and the exact Claude Code prompt to
+2026-06-16. Each item lists the risk, the fix, and the exact AI tooling prompt to
 run later (one at a time, watched).
 
 **Scope reviewed:** FastAPI backend (`app/`), auth flow (`app/routes/auth.py`,

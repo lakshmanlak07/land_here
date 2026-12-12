@@ -136,7 +136,7 @@ const US_SECTIONS: NecessitySection[] = [
   },
 ];
 
-const GB_SECTIONS: NecessitySection[] = [
+const UK_SECTIONS: NecessitySection[] = [
   {
     key: 'mandatories',
     title: 'Mandatories',
@@ -533,9 +533,15 @@ const DE_SECTIONS: NecessitySection[] = [
 ];
 
 /** Necessities content keyed by destination country code. */
+/**
+ * Countries whose sections have not yet been checked line by line against official pages
+ * (no VERIFY record). The screen shows a warning above them. Remove a code once it is verified.
+ */
+export const UNVERIFIED_NECESSITIES = new Set(['AU', 'DE']);
+
 export const NECESSITIES_BY_COUNTRY: Record<string, NecessitySection[]> = {
   US: US_SECTIONS,
-  GB: GB_SECTIONS,
+  UK: UK_SECTIONS,
   CA: CA_SECTIONS,
   AU: AU_SECTIONS,
   DE: DE_SECTIONS,
