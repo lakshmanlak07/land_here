@@ -24,7 +24,11 @@ def send_mail(to: str, subject: str, body: str) -> None:
     """Send one plain-text email. Never raises: called from background tasks,
     where an exception would only be logged anyway."""
     if not mail_configured():
-        if not settings.is_production:
+        if settings.is_production:
+            # Loud: a production reset email that silently never sends locks
+            # users out of recovery. Set SMTP_HOST and MAIL_FROM.
+            logger.error("Email not configured in production; message not sent: %s", subject)
+        else:
             logger.warning("Email not configured; would send to %s: %s\n%s", to, subject, body)
         return
     msg = EmailMessage()

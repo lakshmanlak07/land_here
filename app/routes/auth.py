@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user, parse_subject_uuid
 from app.core.rate_limit import enforce_limit, rate_limiter
@@ -271,7 +272,12 @@ def update_me(
     # field is left untouched; a field sent explicitly as null clears that value.
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(current_user, field, value)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Only FK can fire here: a well-formed but unknown country code.
+        db.rollback()
+        raise HTTPException(status_code=422, detail="Unknown country code.")
     db.refresh(current_user)
     return current_user
 
@@ -289,7 +295,9 @@ _RESET_REJECTED = HTTPException(status_code=400, detail="That code is wrong or h
 
 
 def _hash_code(code: str) -> str:
-    return hashlib.sha256(code.encode()).hexdigest()
+    # Keyed: an 8-digit code hashed without a key is reversible offline from a
+    # leaked table or backup in milliseconds.
+    return hmac.new(settings.SECRET_KEY.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
 def _aware(dt: datetime) -> datetime:

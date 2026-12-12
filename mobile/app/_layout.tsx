@@ -71,13 +71,15 @@ export default function RootLayout() {
 
   useEffect(() => {
     hydrate();
-    hydrateProgress();
-  }, [hydrate, hydrateProgress]);
+  }, [hydrate]);
 
   // XP, streak and badges are per account: reload them whenever the signed-in user changes.
   const userId = useAuthStore((s) => s.user?.id ?? 'guest');
   const loadGame = useGameStore((s) => s.load);
   useEffect(() => { loadGame(userId); }, [loadGame, userId]);
+  // Journey ticks are per account too (lib/progressStore.ts).
+  const progressOwner = useAuthStore((s) => s.user?.id ?? null);
+  useEffect(() => { hydrateProgress(progressOwner); }, [hydrateProgress, progressOwner]);
 
   // Opt-in account copy (lib/sync.ts): upload when the app goes to the background.
   const signedInId = useAuthStore((s) => s.user?.id);

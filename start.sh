@@ -10,6 +10,10 @@ set -e
 
 alembic upgrade head
 
+# Prune old counts, spent reset codes and long-expired refresh tokens.
+# Never blocks startup: a failed cleanup is retried on the next boot.
+python -m app.core.retention || echo "WARNING: retention cleanup failed" >&2
+
 WORKERS="${WEB_CONCURRENCY:-2}"
 
 if [ -z "${REDIS_URL:-}" ] && [ "$WORKERS" -gt 1 ]; then

@@ -87,7 +87,18 @@ api.interceptors.response.use(
     }
 
     const cfg = original as InternalAxiosRequestConfig & { _retry?: boolean };
-    const isRefreshCall = (cfg.url ?? '').includes('/auth/refresh');
+    const url = cfg.url ?? '';
+    const isRefreshCall = url.includes('/auth/refresh');
+
+    // These answer 401 for a wrong password, not an expired session (e.g.
+    // DELETE /account with a typo). Refreshing and then signing out would
+    // throw away the session over a typo; let the screen show the message.
+    const isPasswordCheck =
+      url.includes('/auth/login') || url.includes('/auth/password/') ||
+      (url.replace(/\/$/, '').endsWith('/account') && cfg.method?.toLowerCase() === 'delete');
+    if (isPasswordCheck) {
+      return Promise.reject(error);
+    }
 
     // Already retried once, or it was the refresh request itself that 401'd: the
     // session can't be salvaged. Sign out and propagate the original error.

@@ -12,6 +12,8 @@ import { parseBackup } from '../lib/backup';
 import api, { getErrorMessage } from '../lib/api';
 import { useProGate } from '../lib/pro';
 import { downloadSaved, localBackup, setSyncOn, syncOn, uploadNow } from '../lib/sync';
+import { useGameStore } from '../lib/gameStore';
+import { useProgressStore } from '../lib/progressStore';
 
 /**
  * Backup and restore: everything saved on this phone for this account, as one JSON file (lib/backup.ts),
@@ -48,10 +50,22 @@ export default function BackupScreen() {
     if (on && !pro.unlocked) { pro.gate(() => {})(); return; }
     setBusy(true); setNote('');
     try {
-      if (on) { await uploadNow(userId); await setSyncOn(userId, true); setAuto(true); setNote('Saved to your account. LandHere updates the copy when you leave the app.'); }
+      if (on) {
+        // A new phone or reinstall starts with sync off and little saved locally. Never let the
+        // first upload silently replace a copy that is already in the account.
+        const existing = await downloadSaved();
+        if (existing && !(await confirmReplace(existing.updated_at))) { setNote('Nothing changed. Tap "Restore from my account" to bring your copy to this phone first.'); return; }
+        await uploadNow(userId); await setSyncOn(userId, true); setAuto(true); setNote('Saved to your account. LandHere updates the copy when you leave the app.');
+      }
       else { await setSyncOn(userId, false); setAuto(false); await api.delete('/account/data'); setNote('Turned off, and the copy in your account was deleted.'); }
     } catch (e) { setNote(getErrorMessage(e, 'Could not reach LandHere. Try again when you are online.')); } finally { setBusy(false); }
   };
+  const confirmReplace = (updatedAt: string) => new Promise<boolean>((resolve) => {
+    Alert.alert('Replace the copy in your account?', `Your account already has a copy from ${new Date(updatedAt).toLocaleString()}. Turning this on replaces it with what is on this phone.`, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Replace', style: 'destructive', onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) });
+  });
   const restoreFromAccount = async () => {
     if (busy) return;
     setBusy(true); setNote('');
@@ -69,7 +83,13 @@ export default function BackupScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Replace', style: 'destructive', onPress: () => {
         AsyncStorage.multiSet(parsed.data.map(([name, raw]) => [`${name}${suffix}`, raw]))
-          .then(() => { setText(''); setNote('Restored. Close LandHere fully and open it again to see everything.'); })
+          .then(async () => {
+            setText('');
+            // Reload what lives in memory so the next save does not write the old values back.
+            await useGameStore.getState().load(userId);
+            await useProgressStore.getState().hydrate(userId);
+            setNote('Restored. Close LandHere fully and open it again to see everything.');
+          })
           .catch(() => setNote('Could not restore. Nothing may have changed; please try again.'));
       } },
     ]);

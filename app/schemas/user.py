@@ -22,13 +22,17 @@ def _normalize_email(value: str) -> str:
 # already-valid address. Reused by every auth model so the rule lives in one place.
 NormalizedEmail = Annotated[EmailStr, AfterValidator(_normalize_email)]
 
+# ISO 3166-1 alpha-2, stored uppercase (countries.code). Unknown-but-valid codes
+# are rejected by the FK; see PATCH /auth/me.
+CountryCode = Annotated[str, Field(pattern=r"^[A-Za-z]{2}$"), AfterValidator(str.upper)]
+
 
 class UserRegister(BaseModel):
     email: NormalizedEmail
     password: str = Field(min_length=8, max_length=_MAX_PASSWORD_LEN)
-    full_name: str | None = None
-    origin_country_code: str | None = None
-    destination_country_code: str | None = None
+    full_name: str | None = Field(default=None, max_length=200)
+    origin_country_code: CountryCode | None = None
+    destination_country_code: CountryCode | None = None
 
 
 class UserLogin(BaseModel):
@@ -69,16 +73,16 @@ class UserOnboarding(BaseModel):
     one answer at a time. Only fields actually present in the request body are
     applied (see PATCH /auth/me); unset fields are left untouched."""
 
-    origin_country_code: str | None = None
-    destination_country_code: str | None = None
+    origin_country_code: CountryCode | None = None
+    destination_country_code: CountryCode | None = None
     stage: StageEnum | None = None
     wants_to_work: bool | None = None
     wants_scholarships: bool | None = None
-    concerns: list[str] | None = None
-    first_month_priority: str | None = None
+    concerns: list[Annotated[str, Field(max_length=60)]] | None = Field(default=None, max_length=20)
+    first_month_priority: str | None = Field(default=None, max_length=30)
     first_timer: bool | None = None
-    confidence: int | None = None
-    primary_goal: str | None = None
+    confidence: int | None = Field(default=None, ge=0, le=100)
+    primary_goal: str | None = Field(default=None, max_length=30)
 
 
 class TokenOut(BaseModel):
@@ -90,7 +94,7 @@ class TokenOut(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str = Field(max_length=4096)
 
 
 class PasswordForgotRequest(BaseModel):

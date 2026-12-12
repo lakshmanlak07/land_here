@@ -1,6 +1,8 @@
 import { useRouter, type Href } from 'expo-router';
 import api from './api';
-import { useContentUnlocked } from './purchaseStore';
+import { useContentUnlocked, useEntitlement } from './purchaseStore';
+import { PURCHASES_ENABLED } from './features';
+import { useAuthStore } from './store';
 
 /** Surfaces that open the paywall. Must match PRO_FEATURES in app/routes/updates.py. */
 export type ProFeature = 'vault' | 'calendar' | 'checklist-pdf' | 'path-pdf' | 'account-copy' | 'university' | 'rankings' | 'direct';
@@ -19,7 +21,16 @@ export const paywallHref = (from: ProFeature) => `/paywall?from=${from}` as Href
  */
 export function useProGate(feature: ProFeature) {
   const unlocked = useContentUnlocked();
+  const signedIn = useAuthStore((s) => !!s.user);
+  const { isPending, isError, refetch } = useEntitlement(signedIn);
   const router = useRouter();
-  const gate = (fn: () => void | Promise<void>) => () => { if (unlocked) void fn(); else router.push(paywallHref(feature)); };
-  return { unlocked, gate, label: (text: string) => (unlocked ? text : `${text} · Pro`) };
+  // Unknown is not "free": while the check is loading or failed (offline), retry instead of showing a
+  // paying user the paywall.
+  const unknown = PURCHASES_ENABLED && signedIn && !unlocked && (isPending || isError);
+  const gate = (fn: () => void | Promise<void>) => () => {
+    if (unlocked) void fn();
+    else if (unknown) void refetch();
+    else router.push(paywallHref(feature));
+  };
+  return { unlocked, gate, label: (text: string) => (unlocked ? text : unknown ? `${text} · checking Pro…` : `${text} · Pro`) };
 }

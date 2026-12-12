@@ -903,3 +903,41 @@ def test_free_search_cannot_reach_a_university_outside_the_global_top_25(client)
         "/universities", params={"search": deep_name, "limit": 200}, headers=pro_headers
     )
     assert [u["name"] for u in paid.json()] == [deep_name]
+
+
+# ── Launch audit: a stale signed transaction must not undo a refund ─────────
+
+
+def test_replaying_the_original_transaction_does_not_undo_a_refund(client):
+    _, headers, _ = _account(client)
+    original = str(uuid.uuid4().int)[:16]
+    assert _buy_with(client, headers, original).status_code == 200
+    _notify(client, _signed_notification("REFUND", transaction=_transaction(original_transaction_id=original)))
+    assert client.get("/purchases/entitlements", headers=headers).json()["pro"] is False
+
+    # The pre-refund JWS (no revocationDate) still verifies; it must not restore Pro.
+    assert _buy_with(client, headers, original).status_code == 200
+    assert client.get("/purchases/entitlements", headers=headers).json()["pro"] is False
+
+    # Only Apple's REFUND_REVERSED restores it.
+    _notify(client, _signed_notification("REFUND_REVERSED", transaction=_transaction(original_transaction_id=original)))
+    assert client.get("/purchases/entitlements", headers=headers).json()["pro"] is True
+    assert _buy_with(client, headers, original).status_code == 200
+    assert client.get("/purchases/entitlements", headers=headers).json()["pro"] is True
+
+
+def test_refunded_purchase_stays_revoked_on_a_new_account(client):
+    """Delete the account (the purchase row cascades away), register again, replay."""
+    email, headers, password = _account(client)
+    original = str(uuid.uuid4().int)[:16]
+    assert _buy_with(client, headers, original).status_code == 200
+    _notify(client, _signed_notification("REFUND", transaction=_transaction(original_transaction_id=original)))
+    assert client.request("DELETE", "/account", headers=headers, json={"password": password}).status_code in (200, 204)
+
+    _, headers2, _ = _account(client)
+    assert _buy_with(client, headers2, original).status_code == 200
+    assert client.get("/purchases/entitlements", headers=headers2).json()["pro"] is False
+
+
+def test_malformed_notification_payload_is_rejected_before_verification(client):
+    assert client.post("/purchases/notifications", json={"signedPayload": "not-a-jws"}).status_code == 422

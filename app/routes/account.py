@@ -65,8 +65,9 @@ def delete_account(
             detail="Incorrect password.",
         )
 
-    # Deleting the User row removes the only user-owned record; no child tables
-    # reference the user, so nothing is orphaned. After commit the user's JWT is
+    # Deleting the User row cascades (ON DELETE CASCADE) to refresh_tokens,
+    # purchases, password_resets and user_data. purchase_notifications hold no
+    # user link and stay; a later Apple re-verify still sees any refund there. After commit the user's JWT is
     # dead (get_current_user can no longer resolve the id).
     db.delete(current_user)
     db.commit()

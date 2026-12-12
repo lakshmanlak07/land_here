@@ -102,6 +102,48 @@ def _entitlement_for(db: Session, user: User) -> EntitlementOut:
     )
 
 
+def _notified_revocation(db: Session, platform_transaction_id: str) -> datetime | None:
+    """When the latest Apple refund/restore notification for this transaction
+    is a revocation, the time it arrived; otherwise None."""
+    last = (
+        db.query(PurchaseNotification)
+        .filter(
+            PurchaseNotification.platform == PLATFORM_IOS,
+            PurchaseNotification.platform_transaction_id == platform_transaction_id,
+            PurchaseNotification.notification_type.in_(_REVOKING_TYPES | _RESTORING_TYPES),
+        )
+        # ponytail: ordered by arrival; notifications don't store Apple's
+        # signedDate. Only reached when no purchase row exists, and errs toward
+        # revoked; store signed_at on PurchaseNotification if that ever matters.
+        .order_by(PurchaseNotification.received_at.desc())
+        .first()
+    )
+    if last is not None and last.notification_type in _REVOKING_TYPES:
+        return last.received_at
+    return None
+
+
+def _apply_late_refund(db: Session, platform: str, platform_transaction_id: str) -> None:
+    """Close the insert race: a REFUND that lands while the purchase row is
+    being created finds no row, so the handler only stores the notification.
+    Re-check once the row is committed and revoke if needed."""
+    if platform != PLATFORM_IOS:
+        return
+    row = (
+        db.query(Purchase)
+        .filter(
+            Purchase.platform == platform,
+            Purchase.platform_transaction_id == platform_transaction_id,
+        )
+        .first()
+    )
+    if row is not None and row.revoked_at is None:
+        late = _notified_revocation(db, platform_transaction_id)
+        if late is not None:
+            row.revoked_at = late
+            db.commit()
+
+
 def _link_purchase(
     db: Session,
     *,
@@ -130,6 +172,22 @@ def _link_purchase(
         )
         .first()
     )
+
+    if platform == PLATFORM_IOS and revoked_at is None:
+        # An Apple signed transaction is a snapshot: an old copy without
+        # revocationDate still verifies after a refund. So the client verify path
+        # may set a revocation but never clear one; only a REFUND_REVERSED
+        # notification restores. Covers a deleted-and-recreated account and a
+        # refund notification that arrived before the purchase row existed.
+        # With a row, trust it: the notification handler already applied refund
+        # events in Apple signedDate order (_is_stale_event). Without one (account
+        # deleted and recreated, or the refund arrived first), fall back to the
+        # stored notifications.
+        revoked_at = (
+            existing.revoked_at
+            if existing is not None
+            else _notified_revocation(db, platform_transaction_id)
+        )
 
     if existing is not None and existing.user_id != current_user.id:
         # One store purchase, one LandHere account. Restoring on a second
@@ -182,6 +240,7 @@ def _link_purchase(
             existing.transaction_id = transaction_id
             existing.revoked_at = revoked_at
             db.commit()
+        _apply_late_refund(db, platform, platform_transaction_id)
         return
 
     # Re-verification (restore, reinstall, new device): refresh the mutable
@@ -333,7 +392,9 @@ def verify_google_purchase(
 class NotificationIn(BaseModel):
     # Apple posts {"signedPayload": "<JWS>"}. Bounded so an oversized body never
     # reaches the crypto path.
-    signedPayload: str = Field(..., min_length=1, max_length=100_000)
+    # A JWS is three base64url parts; anything else is rejected before the
+    # (comparatively costly) certificate-chain verification runs.
+    signedPayload: str = Field(..., min_length=1, max_length=100_000, pattern=r"^[\w-]+\.[\w-]+\.[\w-]+$")
 
 
 class NotificationAck(BaseModel):
