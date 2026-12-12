@@ -1,0 +1,110 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# PRODUCTION blueprint for LandHere, matching the settings in app/core/config.py
+# on this branch. (render.yaml is the disposable staging stack.)
+#
+# In Render: Blueprints -> New Blueprint Instance -> set "Blueprint file path"
+# to render.production.yaml.
+#
+# Applying this creates PAID resources. Prices from render.com/pricing as read
+# 2026-10-14; confirm before applying:
+#   landhere-api  web service, Starter (512 MB, 0.5 CPU) ........ $7/month
+#   landhere-db   PostgreSQL, Basic-256mb ......................... $6/month
+# No Redis: start.sh forces one worker without REDIS_URL so rate limits stay
+# exact. Add a Key Value instance and REDIS_URL before scaling workers.
+#
+# Region: Singapore, closest Render region to the India-based audience. The
+# service and database must share a region.
+#
+# Every `sync: false` value is entered in the Render dashboard only. Never
+# commit a secret to this file. See LAUNCH/DEPLOYMENT_RUNBOOK.md section 2.
+# ─────────────────────────────────────────────────────────────────────────────
+services:
+  - type: web
+    name: landhere-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore
+    healthCheckPath: /health/ready
+    autoDeploy: false   # deploy deliberately, after the pre-deploy pg_dump
+    envVars:
+      - key: ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: landhere-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      # Native apps are not subject to CORS; production boot rejects "*" and
+      # empty, so this names the only web origin served (legal/support site).
+      - key: CORS_ALLOW_ORIGINS
+        sync: false
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: REFRESH_TOKEN_EXPIRE_MINUTES
+        value: "43200"
+      - key: UNSPLASH_ACCESS_KEY
+        sync: false
+
+      # Password-reset email. Without SMTP_HOST production cannot send reset
+      # codes (development only logs them).
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD   # SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+      # Error reports. Empty = off.
+      - key: SENTRY_DSN
+        sync: false
+
+      # Partner links, JSON {"wise": "https://...", ...}. Empty = no partner
+      # cards. Only programmes you have actually joined.
+      - key: PARTNER_LINKS
+        sync: false
+
+      # ── LandHere Pro: App Store ─────────────────────────────────────────
+      - key: APPLE_BUNDLE_ID
+        value: com.landhere.app
+      - key: APPLE_PRO_PRODUCT_ID
+        value: com.landhere.app.pro
+      - key: APPLE_APP_APPLE_ID   # numeric App Store Connect id; required
+        sync: false
+      - key: APPLE_ROOT_CA_DIR
+        value: /app/vendor/apple-root-ca
+      - key: APPLE_ACCEPT_SANDBOX   # true only during TestFlight; false at launch
+        value: "false"
+      - key: APPLE_ENABLE_ONLINE_CHECKS
+        value: "true"
+
+      # ── LandHere Pro: Google Play ───────────────────────────────────────
+      - key: GOOGLE_PLAY_PACKAGE_NAME
+        value: com.landhere.app
+      - key: GOOGLE_PLAY_PRO_PRODUCT_ID
+        value: com.landhere.app.pro
+      - key: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON   # SECRET (private key)
+        sync: false
+      - key: GOOGLE_PUBSUB_AUDIENCE
+        sync: false
+      - key: GOOGLE_PUBSUB_SERVICE_ACCOUNT_EMAIL
+        sync: false
+      - key: GOOGLE_ACCEPT_TEST_PURCHASES   # true only during internal testing
+        value: "false"
+
+databases:
+  - name: landhere-db
+    plan: basic-256mb
+    region: singapore
+    databaseName: landhere
+    user: landhere
+    ipAllowList: []   # internal connections only

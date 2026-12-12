@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View, Text, TextInput, FlatList, Pressable,
   StyleSheet, ActivityIndicator,
@@ -14,14 +14,16 @@ import { Disclaimer } from '../../components/Disclaimer';
 import { SkeletonListRow } from '../../components/Skeleton';
 import { FadeInView } from '../../components/FadeInView';
 import { PressableScale } from '../../components/PressableScale';
-import { formatScore, formatCurrencyCompact } from '../../lib/format';
+import { formatScore, formatCurrencyCompact, initials } from '../../lib/format';
+import { useContentUnlocked } from '../../lib/purchaseStore';
 import type { UniversityListItem, UniversityListPage } from '../../lib/types';
+import { paywallHref } from '../../lib/pro';
 
 const PAGE_SIZE = 20;
 
 // Preset "max budget" chips → max_tuition (USD). null = no cap.
 const BUDGETS: { label: string; value: number | null }[] = [
-  { label: 'Any budget', value: null },
+  { label: 'Any tuition', value: null },
   { label: '≤ $20k', value: 20000 },
   { label: '≤ $40k', value: 40000 },
   { label: '≤ $60k', value: 60000 },
@@ -36,18 +38,14 @@ const TILE_GRADS: [string, string][] = [
 ];
 // Gold / silver / bronze for the top-three rank badges.
 const MEDALS = ['#C99A2E', '#9AA6B0', '#B5763E'];
+// Hoisted so each row's LinearGradient gets the same object identity every render.
+const GRAD_START = { x: 0, y: 0 } as const;
+const GRAD_END = { x: 1, y: 1 } as const;
 
 function hashCode(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return Math.abs(h);
-}
-
-// Compact initials from a university name (skips filler words), max 3 letters.
-function initials(name: string): string {
-  const skip = new Set(['of', 'the', 'and', 'at', 'for', 'in']);
-  const words = name.split(/[\s.,&-]+/).filter((w) => w && !skip.has(w.toLowerCase()));
-  return words.slice(0, 3).map((w) => w[0].toUpperCase()).join('');
 }
 
 // Score band label — derived from the score itself (design-system banding).
@@ -62,6 +60,75 @@ function toPage(raw: UniversityListItem[], page: number): UniversityListPage {
   const items = raw ?? [];
   return { items, has_more: items.length === PAGE_SIZE, page };
 }
+
+type RankingRowProps = {
+  item: UniversityListItem;
+  index: number;
+  colors: ReturnType<typeof useTheme>['colors'];
+  s: ReturnType<typeof styles>;
+  onPress: (id: string) => void;
+};
+
+// Memoized so a parent re-render (search typing, count update, theme toggle with
+// unchanged mode) doesn't re-render every visible row. Props are referentially
+// stable: `colors` is a module constant per mode, `s` is memoized, `onPress` is
+// useCallback'd. JSX is unchanged from the former inline renderItem.
+const RankingRow = React.memo(function RankingRow({ item, index, colors, s, onPress }: RankingRowProps) {
+  const grad = TILE_GRADS[hashCode(item.id) % TILE_GRADS.length];
+  const score = item.landhere_score;
+  return (
+    <PressableScale
+      style={[s.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      onPress={() => onPress(item.id)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}${item.state ? `, ${item.state}` : ''}${item.landhere_score != null ? `, score ${Math.round(item.landhere_score)}` : ''}`}
+    >
+      <View style={{ position: 'relative' }}>
+        <LinearGradient colors={grad} start={GRAD_START} end={GRAD_END} style={s.tile}>
+          <Text style={s.tileText}>{initials(item.name)}</Text>
+        </LinearGradient>
+        <View style={[
+          s.rankBadge,
+          {
+            backgroundColor: index < 3 ? MEDALS[index] : colors.surface,
+            borderColor: colors.surface,
+          },
+        ]}>
+          <Text style={[s.rankText, { color: index < 3 ? '#fff' : colors.textSecondary }]}>{index + 1}</Text>
+        </View>
+      </View>
+
+      <View style={{ flex: 1, minWidth: 0, marginLeft: 14 }}>
+        <Text style={[s.uniName, { color: colors.textPrimary }]} numberOfLines={2}>{item.name}</Text>
+        {item.state && (
+          <View style={s.metaRow}>
+            <Ionicons name="location-outline" size={12} color={colors.textTertiary} />
+            <Text style={[s.uniMeta, { color: colors.textSecondary }]} numberOfLines={1}>{item.state}</Text>
+          </View>
+        )}
+        <View style={s.tagRow}>
+          {item.tuition_out_of_state != null && (
+            <>
+              <Text style={[s.tuition, { color: colors.textPrimary }]}>{formatCurrencyCompact(item.tuition_out_of_state)}</Text>
+              <Text style={[s.tuitionUnit, { color: colors.textTertiary }]}>intl / yr</Text>
+            </>
+          )}
+          {score != null && (
+            <View style={[s.tag, { backgroundColor: colors.primarySubtle }]}>
+              <Text style={[s.tagText, { color: colors.primary }]}>{band(score)}</Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      <View style={s.scoreWrapper}>
+        <Text style={[s.score, { color: colors.primary }]}>{formatScore(score)}</Text>
+        <Text style={[s.scoreLabel, { color: colors.textTertiary }]}>SCORE</Text>
+      </View>
+    </PressableScale>
+  );
+});
+
 
 export default function RankingsScreen() {
   const { colors, spacing, radius, isDark, toggleTheme } = useTheme();
@@ -97,8 +164,24 @@ export default function RankingsScreen() {
     getNextPageParam: (last) => (last.has_more ? last.page + 1 : undefined),
   });
 
-  const rows = data?.pages.flatMap((p) => p.items) ?? [];
-  const s = styles(colors, spacing, radius);
+  const allRows = data?.pages.flatMap((p) => p.items) ?? [];
+  // The API is what enforces the free cap — it stops sending rows past the top
+  // 25 and sets X-Pro-Required. This is only the UI reacting to that, so a
+  // tampered client gets a broken list, not free content.
+  const rows = allRows;
+  const unlocked = useContentUnlocked();
+  const showProUpsell = !unlocked && !hasNextPage && allRows.length > 0;
+  const s = useMemo(() => styles(colors, spacing, radius), [colors, spacing, radius]);
+  const handleRowPress = useCallback(
+    (id: string) => router.push({ pathname: '/university/[id]', params: { id } }),
+    [router],
+  );
+  const renderRow = useCallback(
+    ({ item, index }: { item: UniversityListItem; index: number }) => (
+      <RankingRow item={item} index={index} colors={colors} s={s} onPress={handleRowPress} />
+    ),
+    [colors, s, handleRowPress],
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -112,29 +195,39 @@ export default function RankingsScreen() {
             <Text style={s.headerTitle}>Rankings</Text>
             <Text style={s.headerSub}>500 U.S. schools, scored by LandHere</Text>
           </View>
-          <Pressable onPress={() => router.push('/methodology')} hitSlop={8} style={s.glassBtn} accessibilityLabel="How we rank">
+          <Pressable onPress={() => router.push('/methodology')} hitSlop={8} style={s.glassBtn} accessibilityRole="button" accessibilityLabel="How we rank">
             <Ionicons name="information" size={18} color="#fff" />
           </Pressable>
-          <Pressable onPress={toggleTheme} hitSlop={8} style={s.glassBtn}>
+          <Pressable
+            onPress={toggleTheme}
+            hitSlop={8}
+            style={s.glassBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
             <Ionicons name={isDark ? 'sunny' : 'moon'} size={18} color="#fff" />
           </Pressable>
         </View>
       </LinearGradient>
 
-      {/* Floating search bar straddling the header base */}
+      {/* Floating search bar straddling the header base. For free users search is
+          a premium entry point: letting them search would surface the top-10 of
+          ANY query — i.e. the whole dataset — through the free preview. */}
       <View style={s.searchWrap}>
         <View style={[s.searchBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Ionicons name="search" size={18} color={colors.textTertiary} />
           <TextInput
             style={[s.searchInput, { color: colors.textPrimary }]}
-            placeholder="Search 500 universities…"
+            placeholder="Search universities…"
             placeholderTextColor={colors.textTertiary}
             value={search}
             onChangeText={setSearch}
             autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Search universities"
           />
           {search.length > 0 && (
-            <Pressable onPress={() => setSearch('')} hitSlop={8}>
+            <Pressable onPress={() => setSearch('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
               <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
             </Pressable>
           )}
@@ -154,6 +247,10 @@ export default function RankingsScreen() {
           return (
             <Pressable
               onPress={() => setMaxTuition(item.value)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Tuition filter: ${item.label}`}
+              accessibilityState={{ selected: active }}
               style={[
                 s.chip,
                 active
@@ -172,7 +269,7 @@ export default function RankingsScreen() {
       {/* Sort / count row */}
       <View style={s.sortRow}>
         <Text style={[s.countText, { color: colors.textSecondary }]}>
-          Showing <Text style={{ fontWeight: '800', color: colors.textPrimary }}>{rows.length}{hasNextPage ? '+' : ''}</Text> schools
+          Showing <Text style={{ fontWeight: '800', color: colors.textPrimary }}>{`${rows.length}${hasNextPage ? '+' : ''}`}</Text> schools
         </Text>
         <View style={s.sortBy}>
           <Ionicons name="swap-vertical" size={15} color={colors.primary} />
@@ -206,8 +303,8 @@ export default function RankingsScreen() {
             refreshing={isRefetching}
             onRefresh={() => refetch()}
             initialNumToRender={8}
-            maxToRenderPerBatch={10}
-            windowSize={7}
+            maxToRenderPerBatch={6}
+            windowSize={5}
             onEndReachedThreshold={0.5}
             onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
             ListHeaderComponent={
@@ -221,61 +318,27 @@ export default function RankingsScreen() {
               </View>
             }
             ListFooterComponent={
-              isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.lg }} /> : null
-            }
-            renderItem={({ item, index }) => {
-              const grad = TILE_GRADS[hashCode(item.id) % TILE_GRADS.length];
-              const score = item.landhere_score;
-              return (
+              isFetchingNextPage ? (
+                <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.lg }} />
+              ) : showProUpsell ? (
                 <PressableScale
-                  style={[s.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                  onPress={() => router.push({ pathname: '/university/[id]', params: { id: item.id } })}
+                  onPress={() => router.push(paywallHref('rankings'))}
+                  style={[s.proUpsell, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="See all ranked universities with LandHere Pro"
                 >
-                  <View style={{ position: 'relative' }}>
-                    <LinearGradient colors={grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tile}>
-                      <Text style={s.tileText}>{initials(item.name)}</Text>
-                    </LinearGradient>
-                    <View style={[
-                      s.rankBadge,
-                      {
-                        backgroundColor: index < 3 ? MEDALS[index] : colors.surface,
-                        borderColor: colors.surface,
-                      },
-                    ]}>
-                      <Text style={[s.rankText, { color: index < 3 ? '#fff' : colors.textSecondary }]}>{index + 1}</Text>
-                    </View>
-                  </View>
-
-                  <View style={{ flex: 1, minWidth: 0, marginLeft: 14 }}>
-                    <Text style={[s.uniName, { color: colors.textPrimary }]} numberOfLines={2}>{item.name}</Text>
-                    {item.state && (
-                      <View style={s.metaRow}>
-                        <Ionicons name="location-outline" size={12} color={colors.textTertiary} />
-                        <Text style={[s.uniMeta, { color: colors.textSecondary }]} numberOfLines={1}>{item.state}</Text>
-                      </View>
-                    )}
-                    <View style={s.tagRow}>
-                      {item.tuition_out_of_state != null && (
-                        <>
-                          <Text style={[s.tuition, { color: colors.textPrimary }]}>{formatCurrencyCompact(item.tuition_out_of_state)}</Text>
-                          <Text style={[s.tuitionUnit, { color: colors.textTertiary }]}>intl / yr</Text>
-                        </>
-                      )}
-                      {score != null && (
-                        <View style={[s.tag, { backgroundColor: colors.primarySubtle }]}>
-                          <Text style={[s.tagText, { color: colors.primary }]}>{band(score)}</Text>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-
-                  <View style={s.scoreWrap}>
-                    <Text style={[s.score, { color: colors.primary }]}>{formatScore(score)}</Text>
-                    <Text style={[s.scoreLabel, { color: colors.textTertiary }]}>SCORE</Text>
-                  </View>
+                  <Ionicons name="lock-closed" size={18} color={colors.primary} />
+                  <Text style={[s.proUpsellTitle, { color: colors.textPrimary }]}>
+                    See every ranked university
+                  </Text>
+                  <Text style={[s.proUpsellBody, { color: colors.textSecondary }]}>
+                    You&apos;re seeing the top {allRows.length}. LandHere Pro opens the full list and
+                    every detail page — one-time purchase.
+                  </Text>
                 </PressableScale>
-              );
-            }}
+              ) : null
+            }
+            renderItem={renderRow}
           />
         </FadeInView>
       )}
@@ -343,8 +406,21 @@ function styles(
     tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 },
     tagText: { fontSize: 10.5, fontWeight: '800' },
 
-    scoreWrap: { alignItems: 'center', width: 56 },
-    score: { fontSize: 23, fontWeight: '800', lineHeight: 26 },
-    scoreLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 1, marginTop: 3 },
+    scoreWrapper: {
+      alignItems: 'center', justifyContent: 'center',
+      minWidth: 50, paddingLeft: 10,
+    },
+    score: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+    scoreLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4, marginTop: 1 },
+
+    // Shown at the end of the free window, where the API stops sending rows.
+    proUpsell: {
+      alignItems: 'center', gap: 6,
+      marginHorizontal: spacing.lg, marginVertical: spacing.lg,
+      paddingVertical: 20, paddingHorizontal: 18,
+      borderRadius: radius.card, borderWidth: 1,
+    },
+    proUpsellTitle: { fontSize: 15, fontWeight: '800', letterSpacing: -0.2 },
+    proUpsellBody: { fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
   });
 }

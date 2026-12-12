@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from enum import Enum
 from typing import Annotated
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
 
@@ -55,12 +56,22 @@ class UserOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class StageEnum(str, Enum):
+    deciding = "deciding"
+    accepted = "accepted"
+    visa_process = "visa_process"
+    about_to_fly = "about_to_fly"
+    landed = "landed"
+
+
 class UserOnboarding(BaseModel):
     """Partial onboarding profile — every field optional so callers can PATCH
     one answer at a time. Only fields actually present in the request body are
     applied (see PATCH /auth/me); unset fields are left untouched."""
 
-    stage: str | None = None
+    origin_country_code: str | None = None
+    destination_country_code: str | None = None
+    stage: StageEnum | None = None
     wants_to_work: bool | None = None
     wants_scholarships: bool | None = None
     concerns: list[str] | None = None
@@ -72,7 +83,37 @@ class UserOnboarding(BaseModel):
 
 class TokenOut(BaseModel):
     access_token: str
+    # Long-lived token the client stores securely and sends to POST /auth/refresh
+    # to obtain a fresh access_token without re-entering credentials.
+    refresh_token: str
     token_type: str = "bearer"
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class PasswordForgotRequest(BaseModel):
+    email: NormalizedEmail
+
+
+class PasswordResetRequest(BaseModel):
+    email: NormalizedEmail
+    code: str = Field(pattern=r"^[0-9]{8}$")
+    new_password: str = Field(min_length=8, max_length=_MAX_PASSWORD_LEN)
+
+
+# 2 MB of JSON: far above a heavy user's data (mobile/lib/backup.ts caps restores at the same size).
+MAX_USER_DATA_CHARS = 2_000_000
+
+
+class UserDataIn(BaseModel):
+    data: str = Field(min_length=2, max_length=MAX_USER_DATA_CHARS)
+
+
+class UserDataOut(BaseModel):
+    data: str
+    updated_at: datetime
 
 
 class AccountDeleteRequest(BaseModel):

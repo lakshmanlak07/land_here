@@ -30,6 +30,12 @@ import app.models.country  # noqa: F401 – registers table with Base.metadata
 import app.models.user  # noqa: F401
 import app.models.info_step  # noqa: F401
 import app.models.country_guide  # noqa: F401
+import app.models.refresh_token  # noqa: F401
+import app.models.purchase  # noqa: F401
+import app.models.password_reset  # noqa: F401
+import app.models.user_data  # noqa: F401
+import app.models.partner_click  # noqa: F401
+import app.models.app_event  # noqa: F401
 from app.core.database import Base, get_db
 from app.main import app as fastapi_app
 
@@ -58,6 +64,15 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Clear the in-memory rate limiter before each test so hits accumulated by
+    one test (all tests share one client IP) never 429 an unrelated test."""
+    import app.core.rate_limit as _rl
+
+    _rl._hits.clear()
+    yield
 
 @pytest.fixture(scope="session", autouse=True)
 def create_tables():

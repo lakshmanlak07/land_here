@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
 import {
@@ -7,16 +7,20 @@ import {
   DefaultTheme as NavDefaultTheme,
   DarkTheme as NavDarkTheme,
 } from '@react-navigation/native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../lib/queryClient';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAuthStore } from '../lib/store';
+import { useProgressStore } from '../lib/progressStore';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { SplashScreen } from '../components/SplashScreen';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { Celebration } from '../components/Celebration';
+import { useGameStore } from '../lib/gameStore';
+import { backgroundSync } from '../lib/sync';
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 60_000 } },
-});
+// Created in lib/queryClient.ts so the auth store can reset it on sign-in
+// and sign-out — see resetServerCache there.
 
 // Feed React Navigation a theme built from OUR tokens. Without this, expo-router
 // falls back to React Navigation's default LIGHT theme, whose white
@@ -62,11 +66,25 @@ function ThemedNavigation() {
 
 export default function RootLayout() {
   const hydrate = useAuthStore((s) => s.hydrate);
+  const hydrateProgress = useProgressStore((s) => s.hydrate);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     hydrate();
-  }, []);
+    hydrateProgress();
+  }, [hydrate, hydrateProgress]);
+
+  // XP, streak and badges are per account: reload them whenever the signed-in user changes.
+  const userId = useAuthStore((s) => s.user?.id ?? 'guest');
+  const loadGame = useGameStore((s) => s.load);
+  useEffect(() => { loadGame(userId); }, [loadGame, userId]);
+
+  // Opt-in account copy (lib/sync.ts): upload when the app goes to the background.
+  const signedInId = useAuthStore((s) => s.user?.id);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'background') backgroundSync(signedInId); });
+    return () => sub.remove();
+  }, [signedInId]);
 
   return (
     // GestureHandlerRootView must wrap the whole app so gesture-handler and
@@ -79,6 +97,7 @@ export default function RootLayout() {
                 the instant the splash dismisses — no second flash. Navigation is
                 themed from our tokens so dark mode has no white default surfaces. */}
             <ThemedNavigation />
+            <Celebration />
             {!ready && (
               <View style={StyleSheet.absoluteFill}>
                 <SplashScreen onFinish={() => setReady(true)} />

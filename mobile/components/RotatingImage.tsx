@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, ViewStyle, PixelRatio } from 'react-native';
 import { Image } from 'expo-image';
 import { getCityImage, countryColor, type ImageResult } from '../lib/images';
+import { duration, interval, useReducedMotion } from '../lib/motion';
 
 interface Props {
   queries: string[];
@@ -10,57 +11,82 @@ interface Props {
   children?: React.ReactNode;
 }
 
-const ROTATE_INTERVAL_MS = 8000;
-const CROSSFADE_MS = 800;
+const BLURHASH = 'LGF5?xYk^6#M@-5c,1J5@[or[Q6.';
 
 export function RotatingImage({ queries, countryCode, style, children }: Props) {
-  const [results, setResults] = useState<ImageResult[]>([]);
+  const [loaded, setLoaded] = useState<ImageResult[]>([]);
   const [imgIndex, setImgIndex] = useState(0);
+  // Measured layout width (logical px); drives a right-sized image request and
+  // gates fetching until we know how big to ask for.
+  const [boxW, setBoxW] = useState(0);
   const fallbackColor = countryColor(countryCode ?? '');
+  // When Reduce Motion is on: show one image, no JIT prefetch, no crossfade.
+  const reduced = useReducedMotion();
 
   useEffect(() => {
+    if (boxW === 0) return; // wait for layout so the request is sized correctly
     let cancelled = false;
-    setResults([]);
+    setLoaded([]);
     setImgIndex(0);
+    const reqW = Math.round(boxW * PixelRatio.get());
+    const queue = [...queries];
+    const out: ImageResult[] = [];
 
-    Promise.all(queries.map((q) => getCityImage(q))).then((all) => {
-      if (cancelled) return;
-      const valid = all.filter((r): r is ImageResult => r !== null);
-      setResults(valid);
-    });
+    // Pull the next query that yields an image, appending it as it lands. Only
+    // the FIRST is fetched on mount; images 2..N are fetched just-in-time, one
+    // per rotation interval below — instead of Promise.all-ing all 4 up front
+    // (which multiplied into a rate-limit storm across the screen's images).
+    const fetchOne = async () => {
+      while (queue.length > 0) {
+        const q = queue.shift()!;
+        const r = await getCityImage(q, reqW);
+        if (cancelled) return;
+        if (r) { out.push(r); setLoaded([...out]); return; }
+      }
+    };
 
-    return () => { cancelled = true; };
+    fetchOne(); // first image, eagerly
+
+    if (reduced) return () => { cancelled = true; }; // no rotation → only need the first
+
+    const fetchTimer = setInterval(() => {
+      if (queue.length === 0) { clearInterval(fetchTimer); return; }
+      fetchOne();
+    }, interval.rotate);
+
+    return () => { cancelled = true; clearInterval(fetchTimer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queries.join('\x00')]);
+  }, [queries.join('\x00'), boxW, reduced]);
 
+  // Advance the visible image across whatever has loaded so far — same 8s feel.
   useEffect(() => {
-    if (results.length < 2) return;
+    if (reduced || loaded.length < 2) return;
     const timer = setInterval(() => {
-      setImgIndex((i) => (i + 1) % results.length);
-    }, ROTATE_INTERVAL_MS);
+      setImgIndex((i) => (i + 1) % loaded.length);
+    }, interval.rotate);
     return () => clearInterval(timer);
-  }, [results.length]);
+  }, [loaded.length, reduced]);
 
-  if (results.length === 0) {
-    return (
-      <View style={[s.container, { backgroundColor: fallbackColor }, style]}>
-        {children}
-      </View>
-    );
-  }
-
-  const current = results[imgIndex];
+  const current = loaded[imgIndex];
   return (
-    <View style={[s.container, style]}>
-      <Image
-        source={{ uri: current.url }}
-        contentFit="cover"
-        transition={CROSSFADE_MS}
-        placeholder={{ blurhash: 'LGF5?xYk^6#M@-5c,1J5@[or[Q6.' }}
-        style={StyleSheet.absoluteFillObject}
-      />
+    <View
+      style={[s.container, current ? null : { backgroundColor: fallbackColor }, style]}
+      onLayout={(e) => {
+        const w = Math.round(e.nativeEvent.layout.width);
+        if (w > 0 && w !== boxW) setBoxW(w);
+      }}
+    >
+      {current && (
+        <Image
+          source={{ uri: current.url }}
+          contentFit="cover"
+          transition={reduced ? 0 : duration.slow}
+          placeholder={{ blurhash: BLURHASH }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      )}
       {children}
-      <Text style={s.credit} numberOfLines={1}>{current.credit}</Text>
+      {current && <Text style={s.credit} numberOfLines={1}>{current.credit}</Text>}
     </View>
   );
 }

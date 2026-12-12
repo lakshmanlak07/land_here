@@ -16,13 +16,14 @@ const tabListeners = {
   },
 };
 
-// Filled icon when the tab is active, outline when inactive — a small,
-// intentional cue on top of the colour change.
+// Filled icon when the tab is active, outline when inactive.
 function tabIcon(active: IoniconName, inactive: IoniconName) {
   return ({ color, focused, size }: { color: string; focused: boolean; size: number }) => (
     <Ionicons name={focused ? active : inactive} size={size ?? 24} color={color} />
   );
 }
+
+
 
 export default function TabsLayout() {
   const token = useAuthStore((s) => s.token);
@@ -32,10 +33,11 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (hydrated && !token) {
+    if (!hydrated) return;
+    if (!token) {
       router.replace('/(auth)/login');
     }
-  }, [token, hydrated]);
+  }, [token, hydrated, router]);
 
   return (
     <Tabs
@@ -74,6 +76,8 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="rankings"
+        // No lock badge: rankings has a free top-10 preview, so a lock on the tab
+        // would wrongly suggest the tab itself is inaccessible.
         options={{ title: 'Rankings', tabBarIcon: tabIcon('trophy', 'trophy-outline') }}
         listeners={tabListeners}
       />
