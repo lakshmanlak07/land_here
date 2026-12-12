@@ -73,3 +73,24 @@ def test_refund_that_lands_during_the_purchase_insert_is_applied(client):
         assert db.query(Purchase).filter(Purchase.platform_transaction_id == txn).one().revoked_at is not None
     finally:
         db.close()
+
+
+def test_sweep_keeps_long_window_buckets_that_are_only_briefly_quiet(monkeypatch):
+    """A sweep run by a 60 s bucket must not reset a 1 h bucket idle for 2 minutes."""
+    from app.core import rate_limit as rl
+
+    clock = [1000.0]
+    monkeypatch.setattr(rl.time, "monotonic", lambda: clock[0])
+    rl.reset_for_tests()
+    rl._last_sweep = 0.0
+    for _ in range(3):
+        rl._memory_check("long", limit=3, window_seconds=3600)
+    clock[0] += 120  # quiet for 2 minutes, well inside the hour
+    rl._last_sweep = 0.0  # force the next call to sweep
+    rl._memory_check("short", limit=100, window_seconds=60)
+    try:
+        rl._memory_check("long", limit=3, window_seconds=3600)
+        raise AssertionError("1 h bucket was reset by a 60 s sweep")
+    except Exception as e:  # HTTPException 429 expected
+        assert getattr(e, "status_code", None) == 429
+    rl.reset_for_tests()
