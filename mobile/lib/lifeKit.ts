@@ -9,8 +9,47 @@ export type LifeField = { key: string; label: string; kind: 'num' | 'text' | 'ch
 export type LifeOut = { big: string; lines: string[]; value: number; tone?: 'good' | 'warn' | 'bad' };
 export type LifeTool = { id: string; group: LifeGroup; title: string; fields: LifeField[]; note?: string; source?: string; run: (v: Record<string, string>, ctx: { today: string }) => LifeOut | null };
 
-const n = (x: string | undefined) => { if (x === undefined || x.trim() === '') return NaN; const y = Number(x.replace(/[,$\s]/g, '')); return Number.isFinite(y) ? y : NaN; };
-const list = (x: string | undefined) => (x ?? '').split(/[,;\s]+/).map((s) => n(s)).filter((y) => Number.isFinite(y));
+/**
+ * Amount parsing. A comma is ALWAYS a digit-group separator, never a delimiter
+ * between values. It used to be both, so "10,500" parsed as [10, 500] and the
+ * cash-declaration tool said "No declaration needed" for $10,500; Indian lakh
+ * grouping ("1,00,000") became $1. (Fix ported from release/prod-readiness,
+ * CON-01.)
+ *
+ * One amount: optional minus, optional currency symbol, Western grouping
+ * (1,234,567), Indian lakh/crore grouping (12,34,567) or plain digits, optional
+ * decimals. Malformed grouping ("1,0000", "10,50") is rejected, not guessed.
+ * Several amounts are separated by newline, semicolon or whitespace.
+ */
+const AMOUNT_RE = /^(?:\d{1,3}(?:,\d{3})*|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.\d+)?$/;
+
+/** One amount, or NaN when the text is not a well-formed number. */
+export const parseAmount = (x: string | undefined): number => {
+  if (x === undefined) return NaN;
+  let s = x.trim().replace(/\s+/g, '');
+  let sign = 1;
+  if (s.startsWith('-')) { sign = -1; s = s.slice(1); }
+  s = s.replace(/^[$₹£€]/, '');
+  if (s === '' || !AMOUNT_RE.test(s)) return NaN;
+  return sign * Number(s.replace(/,/g, ''));
+};
+
+/** Several amounts, with the unreadable tokens reported rather than dropped. */
+export const parseAmountList = (x: string | undefined): { values: number[]; invalid: string[] } => {
+  const values: number[] = [];
+  const invalid: string[] = [];
+  for (const tok of (x ?? '').split(/[;\s]+/)) {
+    if (tok === '') continue;
+    const y = parseAmount(tok);
+    if (Number.isFinite(y)) values.push(y); else invalid.push(tok);
+  }
+  return { values, invalid };
+};
+
+const n = parseAmount;
+// Any unreadable token means no result at all: a partial list would give a
+// confidently wrong total (e.g. old comma-separated input "10, 12.99, 5").
+const list = (x: string | undefined) => { const { values, invalid } = parseAmountList(x); return invalid.length ? [] : values; };
 const pos = (...xs: number[]) => xs.every((x) => Number.isFinite(x) && x > 0);
 const nonneg = (...xs: number[]) => xs.every((x) => Number.isFinite(x) && x >= 0);
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -47,11 +86,11 @@ const MONEY: LifeTool[] = [
     run: (v) => { const w = n(v.wage), h = n(v.hours); if (!pos(w, h)) return null; const y = Math.round(w * h * 52); return out(y, `${$(y)} a year`); } },
   { id: 'buyVsRent', group: 'Money', title: 'Textbook: buy or rent', fields: [num('buy', 'Buy price ($)'), num('resale', 'Expected resale ($)', '0'), num('rent', 'Rent price ($)')],
     run: (v) => { const b = n(v.buy), s = Number.isFinite(n(v.resale)) ? n(v.resale) : 0, r = n(v.rent); if (!pos(b, r) || !nonneg(s)) return null; const d = r2(b - s - r); return out(d, d > 0 ? `Rent: saves ${$(d)}` : d < 0 ? `Buy: saves ${$(-d)}` : 'Same cost', ['Check the library reserve and older editions too.']); } },
-  { id: 'subscriptions', group: 'Money', title: 'Subscriptions per year', fields: [{ key: 'list', label: 'Monthly prices, comma separated', kind: 'text' }],
+  { id: 'subscriptions', group: 'Money', title: 'Subscriptions per year', fields: [{ key: 'list', label: 'Monthly prices — one per line, or separated by semicolons', kind: 'text' }],
     run: (v) => { const xs = list(v.list).filter((x) => x >= 0); if (!xs.length) return null; const y = r2(xs.reduce((a, b) => a + b, 0) * 12); return out(y, `${$(y)} a year`, ['Many services have student pricing; check before renewing.']); } },
   { id: 'unitPrice', group: 'Money', title: 'Which pack is cheaper', fields: [num('priceA', 'Pack A price ($)'), num('sizeA', 'Pack A size (g or ml)'), num('priceB', 'Pack B price ($)'), num('sizeB', 'Pack B size (g or ml)')],
     run: (v) => { const pa = n(v.priceA), sa = n(v.sizeA), pb = n(v.priceB), sb = n(v.sizeB); if (!pos(pa, sa, pb, sb)) return null; const a = r2((pa / sa) * 100), b = r2((pb / sb) * 100); return out(Math.min(a, b), a <= b ? 'Pack A is cheaper' : 'Pack B is cheaper', [`A: ${$(a)} per 100, B: ${$(b)} per 100.`]); } },
-  { id: 'rentBySize', group: 'Money', title: 'Fair rent by room size', fields: [num('rent', 'Total rent ($)'), num('mine', 'Your room size (sq ft)'), { key: 'others', label: 'Other rooms’ sizes, comma separated', kind: 'text' }],
+  { id: 'rentBySize', group: 'Money', title: 'Fair rent by room size', fields: [num('rent', 'Total rent ($)'), num('mine', 'Your room size (sq ft)'), { key: 'others', label: 'Other rooms’ sizes — one per line, or separated by semicolons', kind: 'text' }],
     run: (v) => { const r = n(v.rent), m = n(v.mine); const o = list(v.others).filter((x) => x > 0); if (!pos(r, m) || !o.length) return null; const share = r2((r * m) / (m + o.reduce((a, b) => a + b, 0))); return out(share, `${$(share)} for your room`, ['Proportional to bedroom size; adjust for private bathrooms.']); } },
   { id: 'utilitySplit', group: 'Money', title: 'Split a bill by days stayed', fields: [num('bill', 'Bill ($)'), num('myDays', 'Your days in the period'), num('allDays', 'Everyone’s days added up')],
     run: (v) => { const b = n(v.bill), m = n(v.myDays), a = n(v.allDays); if (!pos(b, m, a) || m > a) return null; const s = r2((b * m) / a); return out(s, `${$(s)} your share`); } },
@@ -63,7 +102,7 @@ const GRADE: [number, string, number][] = [[93, 'A', 4], [90, 'A-', 3.7], [87, '
 // Abramowitz–Stegun 7.1.26 approximation (error < 1.5e-7), enough for a percentile.
 const erf = (x: number) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
 const STUDY: LifeTool[] = [
-  { id: 'categoryAvg', group: 'Study', title: 'Category average (drop lowest)', fields: [{ key: 'scores', label: 'Scores, comma separated', kind: 'text' }, num('drop', 'Lowest scores dropped', '0')],
+  { id: 'categoryAvg', group: 'Study', title: 'Category average (drop lowest)', fields: [{ key: 'scores', label: 'Scores — one per line, or separated by semicolons', kind: 'text' }, num('drop', 'Lowest scores dropped', '0')],
     run: (v) => { const s = list(v.scores).filter((x) => x >= 0).sort((a, b) => a - b); const d = Math.round(n(v.drop)); if (!nonneg(d) || s.length <= d) return null; const kept = s.slice(d); const a = r2(kept.reduce((x, y) => x + y, 0) / kept.length); return out(a, `${a}%`, [`${kept.length} scores counted.`]); } },
   { id: 'studyPerDay', group: 'Study', title: 'Study hours per day', fields: [num('hours', 'Total hours you need'), num('days', 'Days left')],
     run: (v) => { const h = n(v.hours), d = n(v.days); if (!pos(h, d)) return null; const p = r1(h / d); return out(p, `${p} h a day`, [], p > 6 ? 'warn' : undefined); } },
@@ -83,7 +122,7 @@ const STUDY: LifeTool[] = [
     run: (v) => { const s = n(v.score), p = n(v.perDay), d = n(v.days); if (!pos(s) || !nonneg(p, d)) return null; const f = r1(Math.max(0, s * (1 - (p * d) / 100))); return out(f, `${f}%`, [`${r1(s - f)} points lost.`], d > 0 ? 'warn' : undefined); } },
   { id: 'zscore', group: 'Study', title: 'Where you rank on an exam', fields: [num('score', 'Your score'), num('mean', 'Class average'), num('sd', 'Standard deviation')],
     run: (v) => { const s = n(v.score), m = n(v.mean), sd = n(v.sd); if (!nonneg(s, m) || !pos(sd)) return null; const z = (s - m) / sd; const pct = r1(50 * (1 + erf(z / Math.SQRT2))); return out(pct, `Better than ~${pct}% of the class`, [`z = ${r2(z)}, assuming a roughly normal spread.`]); } },
-  { id: 'dropLowest', group: 'Study', title: 'Effect of dropping your lowest', fields: [{ key: 'scores', label: 'Scores, comma separated', kind: 'text' }],
+  { id: 'dropLowest', group: 'Study', title: 'Effect of dropping your lowest', fields: [{ key: 'scores', label: 'Scores — one per line, or separated by semicolons', kind: 'text' }],
     run: (v) => { const s = list(v.scores).filter((x) => x >= 0); if (s.length < 2) return null; const all = s.reduce((a, b) => a + b, 0) / s.length; const kept = [...s].sort((a, b) => a - b).slice(1); const d = r2(kept.reduce((a, b) => a + b, 0) / kept.length); return out(d, `${d}% with the lowest dropped`, [`${r2(all)}% without dropping.`]); } },
 ];
 
@@ -145,8 +184,20 @@ const TRAVEL: LifeTool[] = [
   { id: 'jetLagDays', group: 'Travel', title: 'Jet-lag recovery', fields: [num('zones', 'Hours of time difference', '10.5'), { key: 'direction', label: 'Direction', kind: 'choice', options: [['east', 'Flying east'], ['west', 'Flying west']], default: 'east' }],
     note: 'The body clock shifts roughly an hour a day going east, a bit faster going west.',
     run: (v) => { const z = n(v.zones); if (!pos(z) || z > 14) return null; const d = Math.ceil(v.direction === 'west' ? z / 1.5 : z); return out(d, `~${d} days to adjust`, ['Get daylight at your destination’s morning; avoid long naps.']); } },
-  { id: 'cashDeclare', group: 'Travel', title: 'Do I need to declare cash?', fields: [{ key: 'amounts', label: 'Cash and cheques in USD, comma separated (everyone in your family travelling together)', kind: 'text' }], source: 'https://www.cbp.gov/travel/international-visitors/money-and-other-instruments',
-    run: (v) => { const xs = list(v.amounts).filter((x) => x >= 0); if (!xs.length) return null; const t = Math.round(xs.reduce((a, b) => a + b, 0)); return out(t, t > 10000 ? 'Yes, declare it' : 'No declaration needed', [`Total ${$(t)}. Over $10,000 must be reported to CBP; carrying it is legal, not reporting it is not.`], t > 10000 ? 'warn' : 'good'); } },
+  { id: 'cashDeclare', group: 'Travel', title: 'Do I need to declare cash?', fields: [{ key: 'amounts', label: 'Cash, cheques and money orders in USD — one per line, or separated by semicolons (everyone travelling together)', kind: 'text' }], source: 'https://www.cbp.gov/travel/international-visitors/money-and-other-instruments',
+    run: (v) => {
+      // Unreadable input must never fall through to a verdict: a wrong "No
+      // declaration needed" can cost a student the whole sum at the border.
+      // runLife() drops non-finite values, so the error carries a finite 0 and
+      // signals itself with tone 'bad' (no success path here uses 'bad').
+      const { values, invalid } = parseAmountList(v.amounts);
+      if (invalid.length) return out(0, 'Check the amounts', [`Could not read ${invalid.map((t) => `"${t}"`).join(', ')}. Put one amount on each line, or separate them with semicolons. Use commas only inside a number, as in 10,500.`], 'bad');
+      if (values.some((x) => x < 0)) return out(0, 'Check the amounts', ['Amounts cannot be negative.'], 'bad');
+      if (!values.length) return null;
+      const t = Math.round(values.reduce((a, b) => a + b, 0));
+      const must = t > 10000;
+      return out(t, must ? 'Yes, declare it' : 'No declaration needed', [`Total ${$(t)}. More than $10,000 must be reported to CBP on FinCEN Form 105; carrying it is legal, not reporting it is not.`], must ? 'warn' : 'good');
+    } },
   { id: 'bagFee', group: 'Travel', title: 'Overweight fee or extra bag?', fields: [num('overweight', 'Overweight fee ($)'), num('extraBag', 'Extra-bag fee ($)')],
     run: (v) => { const o = n(v.overweight), e = n(v.extraBag); if (!nonneg(o, e)) return null; return out(Math.min(o, e), o <= e ? 'Pay the overweight fee' : 'Take an extra bag', [`Saves ${$(Math.abs(o - e))}.`]); } },
   { id: 'leaveBy', group: 'Travel', title: 'When to leave for the airport', fields: [{ key: 'flight', label: 'Departure time (e.g. 21:00)', kind: 'text', default: '21:00' }, num('travel', 'Travel time to the airport (min)', '60'), { key: 'intl', label: 'International flight?', kind: 'choice', options: YN, default: 'yes' }],
@@ -247,12 +298,12 @@ const MONEY_PLAN: LifeTool[] = [
   { id: 'fundsProof', group: 'Money', title: 'Financial proof for your visa', fields: [num('savings', 'Family savings ($)', '0'), num('loan', 'Sanctioned education loan ($)', '0'), num('scholarship', 'Scholarship or assistantship ($)', '0'), num('other', 'Other sponsors ($)', '0'), num('need', 'First-year amount on your I-20 ($)')],
     note: 'Carry a document for every line: bank statements, loan sanction letter, award letter, sponsor affidavit.',
     run: (v) => { const xs = ['savings', 'loan', 'scholarship', 'other'].map((k) => n(v[k])); const need = n(v.need); if (!nonneg(...xs) || !pos(need)) return null; const have = xs.reduce((a, b) => a + b, 0); const g = r2(have - need); return out(g, g >= 0 ? `${$(g)} above the I-20 amount` : `${$(-g)} short`, [`You can show ${$(have)} against ${$(need)}.`], g >= 0 ? 'good' : 'bad'); } },
-  { id: 'loanTranches', group: 'Money', title: 'Loan disbursements so far', fields: [{ key: 'amounts', label: 'Each disbursement in USD, comma separated', kind: 'text' }, { key: 'rates', label: 'Rate on each day (home currency per $1), same order', kind: 'text' }],
+  { id: 'loanTranches', group: 'Money', title: 'Loan disbursements so far', fields: [{ key: 'amounts', label: 'Each disbursement in USD — one per line, or separated by semicolons', kind: 'text' }, { key: 'rates', label: 'Rate on each day (home currency per $1), same order', kind: 'text' }],
     run: (v) => { const a = list(v.amounts).filter((x) => x > 0), r = list(v.rates).filter((x) => x > 0); if (!a.length || a.length !== r.length) return null; const usd = a.reduce((x, y) => x + y, 0); const home = a.reduce((x, y, i) => x + y * r[i], 0); return out(Math.round(home), `${plain(home)} borrowed in home currency`, [`${$(usd)} disbursed at an average rate of ${r2(home / usd)}.`]); } },
-  { id: 'rateLog', group: 'Money', title: 'Exchange-rate watch', fields: [{ key: 'seen', label: 'Rates you have seen (home currency per $1), comma separated', kind: 'text' }, num('target', 'Rate you are waiting for')],
+  { id: 'rateLog', group: 'Money', title: 'Exchange-rate watch', fields: [{ key: 'seen', label: 'Rates you have seen (home currency per $1) — one per line, or separated by semicolons', kind: 'text' }, num('target', 'Rate you are waiting for')],
     note: 'Lower is better when you are buying dollars. Nobody can predict rates; do not delay a tuition deadline for one.',
     run: (v) => { const s = list(v.seen).filter((x) => x > 0), t = n(v.target); if (!s.length || !pos(t)) return null; const best = Math.min(...s), last = s[s.length - 1]; return out(best, last <= t ? 'Target reached' : `${r2(last - t)} above your target`, [`Best so far ${best}, latest ${last}.`], last <= t ? 'good' : undefined); } },
-  { id: 'settleUp', group: 'Money', title: 'Roommates: who owes whom', fields: [{ key: 'paid', label: 'What each person paid this month, comma separated', kind: 'text' }],
+  { id: 'settleUp', group: 'Money', title: 'Roommates: who owes whom', fields: [{ key: 'paid', label: 'What each person paid this month — one per line, or separated by semicolons', kind: 'text' }],
     note: 'Person 1 is the first number you typed.',
     run: (v) => { const p = list(v.paid).filter((x) => x >= 0); if (p.length < 2) return null; const share = p.reduce((a, b) => a + b, 0) / p.length; return out(r2(share), `${$(share)} each`, p.map((x, i) => { const d = r2(x - share); return `Person ${i + 1} ${d > 0 ? `gets back ${$(d)}` : d < 0 ? `pays ${$(-d)}` : 'is even'}.`; })); } },
   { id: 'cashFlow', group: 'Money', title: 'Semester cash flow', fields: [num('start', 'Money you start with ($)'), num('income', 'Income per month ($)', '0'), num('costs', 'Living costs per month ($)'), num('tuition', 'Tuition bill ($)', '0'), num('tuitionMonth', 'Month the bill is due (1 = first month)', '1'), num('months', 'Months to plan', '5')],

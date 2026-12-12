@@ -9,6 +9,8 @@ from app.core.config import settings
 from app.routes import account, auth, countries, images, info, guides, partners, purchases, universities, updates
 
 logger = logging.getLogger("landhere")
+if not logging.getLogger().handlers:
+    logging.basicConfig(level=settings.LOG_LEVEL.upper(), format="%(levelname)s %(name)s %(message)s")
 
 # Error tracking, only when a DSN is configured. No request bodies or user
 # details are sent: send_default_pii stays off, so passwords, codes and saved
@@ -26,6 +28,10 @@ from contextlib import asynccontextmanager
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
+    # Bound concurrent sync handlers to what the DB pool can serve.
+    import anyio.to_thread
+
+    anyio.to_thread.current_default_thread_limiter().total_tokens = settings.THREADPOOL_SIZE
     # ── Startup checks ───────────────────────────────────────────────────────
     if "*" in settings.cors_allow_origins:
         logger.warning(
@@ -49,6 +55,25 @@ app = FastAPI(
     redoc_url=None if settings.is_production else "/redoc",
     openapi_url=None if settings.is_production else "/openapi.json",
 )
+
+
+from sqlalchemy.exc import OperationalError  # noqa: E402
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError  # noqa: E402
+
+
+@app.exception_handler(PoolTimeoutError)
+@app.exception_handler(OperationalError)
+async def db_unavailable_handler(request: Request, exc: Exception):
+    """Pool exhausted, or the connection dropped/refused (restart, failover):
+    transient, not a bug. Tell the client to retry shortly instead of an opaque
+    500. The driver message is not echoed."""
+    path = getattr(request.scope.get("route"), "path", "<unmatched>")
+    logger.warning("Database unavailable (%s) on %s %s", type(exc).__name__, request.method, path)
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "The service is busy. Please try again in a moment."},
+        headers={"Retry-After": "2"},
+    )
 
 
 @app.exception_handler(Exception)
@@ -110,6 +135,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+from app.core.middleware import ConcurrencyLimitMiddleware, RequestContextMiddleware  # noqa: E402
+
+# In-flight requests <= DB connections per process (see the class docstring).
+app.add_middleware(
+    ConcurrencyLimitMiddleware,
+    limit=settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW,
+)
+# Outermost: every response (CORS preflights and 500s included) gets a request
+# id and security headers, and is access-logged.
+app.add_middleware(RequestContextMiddleware)
 
 app.include_router(auth.router)
 app.include_router(account.router)

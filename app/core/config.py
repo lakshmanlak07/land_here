@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     # Short on purpose: logout revokes the refresh token, and an access token
     # cannot be revoked, so this is how long one outlives a logout.
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+
+    # Database connection pool (PostgreSQL only). Per process:
+    # DB_POOL_SIZE + DB_MAX_OVERFLOW connections. Render Basic-256mb allows 100.
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 10
+    # Max concurrent sync request handlers per process (AnyIO thread limiter;
+    # FastAPI's default is 40). Kept <= DB_POOL_SIZE + DB_MAX_OVERFLOW so a
+    # handler never waits on a database connection that cannot exist.
+    THREADPOOL_SIZE: int = 20
+    # Log level for app loggers (the access log is INFO).
+    LOG_LEVEL: str = "INFO"
     # Long-lived refresh token (30 days). Bounds how long a session can be kept
     # alive without re-entering credentials.
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30

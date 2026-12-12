@@ -78,12 +78,15 @@ def _fetch_page(page: int) -> list[dict]:
     return data.get("results", [])
 
 
+from app.core.url_normalise import normalise_official_url  # noqa: E402
+
+
 def _to_row(inst: dict) -> dict:
     return {
         "scorecard_id": str(inst["id"]),
         "name":                  inst.get(_F_NAME) or "Unknown",
         "state":                 inst.get(_F_STATE),
-        "official_url":          inst.get(_F_URL),
+        "official_url":          normalise_official_url(inst.get(_F_URL)),
         "country_code":          "US",
         "avg_net_price":         _int(inst.get(_F_NET_PRICE)),
         "tuition_out_of_state":  _int(inst.get(_F_TUITION)),
