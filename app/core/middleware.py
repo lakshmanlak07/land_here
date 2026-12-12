@@ -173,3 +173,58 @@ class ConcurrencyLimitMiddleware:
             await self.app(scope, bounded_receive, send)
         finally:
             self._sem.release()
+
+
+class BodySizeLimitMiddleware:
+    """Refuse request bodies over `max_bytes`, declared or not.
+
+    Content-Length is checked up front. A chunked body has no Content-Length,
+    so the bytes are also counted as they arrive: past the cap the client gets
+    413 and the app sees a disconnect, before the body is ever buffered whole.
+    """
+
+    def __init__(self, app, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def _reject(self, send):
+        body = b'{"detail":"Request body too large."}'
+        await send({
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
+        })
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        declared = dict(scope.get("headers") or []).get(b"content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > self.max_bytes):
+            await self._reject(send)
+            return
+
+        seen = 0
+        rejected = False
+
+        async def counting_receive():
+            nonlocal seen, rejected
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > self.max_bytes and not rejected:
+                    rejected = True
+                    await self._reject(send)
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def guarded_send(message):
+            if not rejected:  # our 413 is already out; drop the app's reply
+                await send(message)
+
+        try:
+            await self.app(scope, counting_receive, guarded_send)
+        except Exception:
+            if not rejected:
+                raise

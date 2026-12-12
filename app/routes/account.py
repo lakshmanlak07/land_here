@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_pro
-from app.core.rate_limit import rate_limiter
+from app.core.rate_limit import enforce_limit, rate_limiter
 from app.core.security import verify_password
 from app.models.user import User
 from app.models.user_data import UserData
@@ -59,6 +59,9 @@ def delete_account(
     request). The password is re-verified as an explicit confirmation that this
     irreversible action is intended by the account owner.
     """
+    # Per account as well as per IP: a stolen access token must not allow
+    # unlimited password guessing from many addresses.
+    enforce_limit(f"rl:account_delete_user:{current_user.id}", limit=10, window_seconds=3600)
     if not verify_password(body.password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

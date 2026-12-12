@@ -46,5 +46,5 @@ export function sortScholarships(list: TrackedScholarship[], today: string): { i
   return [...open, ...closed];
 }
 
-/** Only http(s) links are opened. */
-export const safeUrl = (u?: string) => (u && /^https?:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : null);
+/** Only https links are kept (also enforced again when opened, see lib/openExternal). */
+export const safeUrl = (u?: string) => (u && /^https:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : null);

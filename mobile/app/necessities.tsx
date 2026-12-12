@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, Linking, ScrollView } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import {
   getNecessities, NECESSITIES_BY_COUNTRY, UNVERIFIED_NECESSITIES,
   type NecessityItem, type NecessitySection,
 } from '../constants/necessities';
+import { openExternal } from '../lib/openExternal';
 
 const COUNTRY_NAMES: Record<string, string> = {
   US: 'the United States',
@@ -188,7 +189,7 @@ function ItemCard({ item, accent, order }: { item: NecessityItem; accent: string
         )}
         <Text style={[s.explanation, { color: colors.textSecondary }]}>{item.explanation}</Text>
         {item.source && (
-          <Pressable style={[s.sourceBtn, { borderColor: colors.border }]} onPress={() => Linking.openURL(item.source!.url).catch(() => {})} accessibilityRole="link" accessibilityLabel={`Open ${item.source!.name}`}>
+          <Pressable style={[s.sourceBtn, { borderColor: colors.border }]} onPress={() => openExternal(item.source!.url)} accessibilityRole="link" accessibilityLabel={`Open ${item.source!.name}`}>
             <Ionicons name="open-outline" size={13} color={accent} />
             <Text style={[s.sourceBtnText, { color: accent }]}>{item.source.name}</Text>
           </Pressable>

@@ -33,7 +33,7 @@ from pydantic import BaseModel
 
 from app.core.config import settings
 from app.core.deps import get_current_user
-from app.core.rate_limit import rate_limiter
+from app.core.rate_limit import enforce_limit, rate_limiter
 
 router = APIRouter(prefix="/images", tags=["images"])
 
@@ -81,9 +81,12 @@ def _fetch_unsplash(query: str) -> dict | None:
 @router.get(
     "/city",
     response_model=CityImageOut | None,
-    dependencies=[Depends(get_current_user), Depends(_images_limit)],
+    dependencies=[Depends(_images_limit)],
 )
-def get_city_image(query: str = Query(..., min_length=1, max_length=80)):
+def get_city_image(
+    query: str = Query(..., min_length=1, max_length=80),
+    user=Depends(get_current_user),
+):
     """Return one landscape photo (URL + attribution) for a city/place query.
 
     `null` body = no photo available; the client falls back to a colored block.
@@ -98,6 +101,9 @@ def get_city_image(query: str = Query(..., min_length=1, max_length=80)):
     if cached and now - cached[1] < _CACHE_TTL:
         return cached[0]
 
+    # Only cache misses spend Unsplash quota (50/hour on a demo key): cap them
+    # per account so one script cannot exhaust it for everyone.
+    enforce_limit(f"rl:images_miss:{user.id}", limit=20, window_seconds=3600)
     try:
         result = _fetch_unsplash(key)
     except (URLError, TimeoutError, ValueError, OSError):

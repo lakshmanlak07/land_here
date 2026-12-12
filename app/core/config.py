@@ -194,6 +194,12 @@ class Settings(BaseSettings):
             "change-me-to-a-strong-random-secret",
             "test-only-secret-not-for-production",
         }
+        # Length alone admits "aaaa...". The key signs every JWT and keys the
+        # reset-code HMAC, so demand real variety (token_urlsafe(64) has ~60).
+        if len(set(self.SECRET_KEY)) < 16:
+            errors.append(
+                "SECRET_KEY has too little variety (fewer than 16 distinct characters)."
+            )
         if self.SECRET_KEY in weak_secrets:
             errors.append(
                 "SECRET_KEY is a known placeholder. Generate one with: "
@@ -226,6 +232,11 @@ class Settings(BaseSettings):
         # trusted. Both answers are valid, but the choice must be deliberate:
         # trusting a spoofable header makes per-IP limits meaningless, and not
         # trusting it behind a load balancer puts every user in one bucket.
+        if "TRUST_PROXY_HEADERS" not in self.model_fields_set:
+            errors.append(
+                "TRUST_PROXY_HEADERS must be set explicitly in production "
+                "(true behind Render/a load balancer, false when exposed directly)."
+            )
         if self.TRUST_PROXY_HEADERS and self.TRUSTED_PROXY_HOPS < 1:
             errors.append(
                 "TRUST_PROXY_HEADERS=true requires TRUSTED_PROXY_HOPS >= 1 "

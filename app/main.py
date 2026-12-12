@@ -117,14 +117,6 @@ assert not (_allow_credentials and "*" in _cors_origins), (
 MAX_BODY_BYTES = 5 * 1024 * 1024
 
 
-@app.middleware("http")
-async def limit_body_size(request: Request, call_next):
-    # ponytail: Content-Length only. A chunked body without it is not capped
-    # here; add a streaming cap if a client ever sends one.
-    length = request.headers.get("content-length")
-    if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
-        return JSONResponse(status_code=413, content={"detail": "Request body too large."})
-    return await call_next(request)
 
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -136,7 +128,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from app.core.middleware import ConcurrencyLimitMiddleware, RequestContextMiddleware  # noqa: E402
+from app.core.middleware import BodySizeLimitMiddleware, ConcurrencyLimitMiddleware, RequestContextMiddleware  # noqa: E402
+
+# Declared (Content-Length) and chunked bodies alike.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 
 # In-flight requests <= DB connections per process (see the class docstring).
 app.add_middleware(

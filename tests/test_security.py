@@ -184,9 +184,10 @@ def test_production_rejects_weak_secret_key():
     # (explicit CORS origins and a non-local database are also required now).
     s = Settings(
         ENV="production",
-        SECRET_KEY="a" * 64,
+        SECRET_KEY="Zq8vR2mXk4Tn7Lw1Pb9Hc3Yd6Fs0Ge5Ja-Ku_Mx" * 2,
         DATABASE_URL="postgresql://u:p@db.example.com:5432/landhere",
         CORS_ALLOW_ORIGINS="https://app.landhere.example",
+        TRUST_PROXY_HEADERS=False,
         _env_file=None,
     )
     assert s.ENV == "production"
@@ -322,8 +323,10 @@ def _prod_settings(**overrides):
     base = {
         "ENV": "production",
         "DATABASE_URL": "postgresql://u:p@db.example.com:5432/landhere",
-        "SECRET_KEY": "x" * 64,
+        "SECRET_KEY": "Zq8vR2mXk4Tn7Lw1Pb9Hc3Yd6Fs0Ge5Ja-Ku_Mx" * 2,
         "CORS_ALLOW_ORIGINS": "https://app.landhere.example",
+        "TRUST_PROXY_HEADERS": True,
+        "TRUSTED_PROXY_HOPS": 1,
     }
     base.update(overrides)
     return Settings(**base)
@@ -545,3 +548,21 @@ def test_account_deletion_leaves_no_orphaned_refresh_tokens(client):
 def test_account_deletion_requires_authentication(client):
     r = client.request("DELETE", "/account", json={"password": "whatever"})
     assert r.status_code == 401
+
+
+def test_production_rejects_low_variety_secret():
+    with pytest.raises(Exception, match="variety"):
+        _prod_settings(SECRET_KEY="ab" * 40)
+
+
+def test_production_requires_explicit_proxy_choice():
+    from app.core.config import Settings
+
+    with pytest.raises(Exception, match="TRUST_PROXY_HEADERS must be set"):
+        Settings(
+            ENV="production",
+            DATABASE_URL="postgresql://u:p@db.example.com:5432/landhere",
+            SECRET_KEY="Zq8vR2mXk4Tn7Lw1Pb9Hc3Yd6Fs0Ge5Ja-Ku_Mx" * 2,
+            CORS_ALLOW_ORIGINS="https://app.landhere.example",
+            _env_file=None,
+        )

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { Card } from '../components/Card';
 import { useSavedState } from '../lib/useSavedState';
 import { isValidDate } from '../lib/docExpiry';
 import { E_VERIFY_SEARCH, safeUrl, sortScholarships, trackerOf, type ScholarshipStage, type TrackedScholarship } from '../lib/scholarshipTracker';
+import { openExternal } from '../lib/openExternal';
 
 const valid = (raw: unknown): TrackedScholarship[] =>
   Array.isArray(raw) ? raw.filter((d): d is TrackedScholarship => !!d && typeof d === 'object' && typeof (d as TrackedScholarship).id === 'string' && typeof (d as TrackedScholarship).name === 'string') : [];
@@ -47,7 +48,7 @@ export default function ScholarshipTrackerScreen() {
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSecondary }}>{t.intro}</Text>
-        {jobs ? <Pressable onPress={() => Linking.openURL(E_VERIFY_SEARCH).catch(() => {})} accessibilityRole="link"><Text style={{ color: colors.primary }}>Official: check an employer is enrolled in E-Verify (needed for STEM OPT)</Text></Pressable> : null}
+        {jobs ? <Pressable onPress={() => openExternal(E_VERIFY_SEARCH)} accessibilityRole="link"><Text style={{ color: colors.primary }}>Official: check an employer is enrolled in E-Verify (needed for STEM OPT)</Text></Pressable> : null}
         {input(name, setName, t.name, t.name)}
         {input(deadline, (v) => setDeadline(v.trim()), t.date, t.date)}
         {input(url, setUrl, 'Link (optional, https://...)', 'Link')}
@@ -76,7 +77,7 @@ export default function ScholarshipTrackerScreen() {
                 <Text style={{ color: colors.textSecondary }}>I checked: employer is in E-Verify</Text>
               </Pressable>
             ) : null}
-            {item.url ? <Pressable onPress={() => Linking.openURL(item.url!).catch(() => {})} accessibilityRole="link"><Text style={{ color: colors.primary }}>Open link</Text></Pressable> : null}
+            {item.url ? <Pressable onPress={() => openExternal(item.url)} accessibilityRole="link"><Text style={{ color: colors.primary }}>Open link</Text></Pressable> : null}
           </Card>
         ))}
       </ScrollView>

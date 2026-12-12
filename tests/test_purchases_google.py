@@ -524,6 +524,39 @@ def test_play_notification_restores_a_reversed_refund(client, play):
     assert client.get("/purchases/entitlements", headers=headers).json()["pro"] is True
 
 
+def _pubsub(inner: dict) -> dict:
+    import base64 as b64
+    import json as js
+
+    data = {"version": "1.0", "packageName": "com.landhere.app", "eventTimeMillis": "1", **inner}
+    return {"message": {"data": b64.b64encode(js.dumps(data).encode()).decode(), "messageId": "1"},
+            "subscription": "projects/p/subscriptions/s"}
+
+
+def test_real_pubsub_voided_purchase_revokes(client, play):
+    """Pub/Sub wraps the RTDN in message.data (base64). A refund arrives as a
+    voidedPurchaseNotification; it used to be rejected with 422."""
+    _, headers, _ = _account(client)
+    token = play.add(_tok())
+    assert _verify_google(client, headers, token).json()["pro"] is True
+    play.tokens[token]["purchaseStateContext"]["purchaseState"] = "CANCELLED"
+    r = client.post(
+        "/purchases/notifications/google",
+        json=_pubsub({"voidedPurchaseNotification": {"purchaseToken": token, "orderId": "GPA.1", "productType": 2, "refundType": 1}}),
+        headers=RTDN_HEADERS,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["action"] == "revoked"
+    assert client.get("/purchases/entitlements", headers=headers).json()["pro"] is False
+
+
+def test_pubsub_test_notification_and_junk_are_acknowledged(client, play):
+    for body in (_pubsub({"testNotification": {"version": "1.0"}}), {"message": {"data": "%%%not-base64"}}, {}):
+        r = client.post("/purchases/notifications/google", json=body, headers=RTDN_HEADERS)
+        assert r.status_code == 200, (body, r.text)
+        assert r.json()["action"] == "none"
+
+
 def test_play_notification_for_unknown_token_is_accepted_without_action(client, play):
     r = client.post(
         "/purchases/notifications/google",

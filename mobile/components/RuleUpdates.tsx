@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, Pressable, Linking } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import api from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { openExternal } from '../lib/openExternal';
 
 type Update = { id: string; date: string; title: string; body: string; source: string };
 
@@ -21,7 +22,7 @@ export function RuleUpdates({ corridor }: { corridor?: string }) {
       <Text style={{ color: colors.textTertiary, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>RULE UPDATES</Text>
       {data.slice(0, 3).map((u) => (
         <Pressable key={u.id} accessibilityRole="link" accessibilityLabel={`${u.title}. Opens the official source.`}
-          onPress={() => { if (/^https:\/\//.test(u.source)) Linking.openURL(u.source).catch(() => {}); }}
+          onPress={() => openExternal(u.source)}
           style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 12, padding: 12 }}>
           <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>{u.title}</Text>
           <Text style={{ color: colors.textSecondary, marginTop: 2 }}>{u.body}</Text>

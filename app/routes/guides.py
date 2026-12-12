@@ -14,7 +14,7 @@ _CACHE = "public, max-age=3600"
 def get_guides(
     country_code: str,
     response: Response,
-    section: str | None = Query(None, description="Filter by section, e.g. banking"),
+    section: str | None = Query(None, max_length=50, description="Filter by section, e.g. banking"),
     db: Session = Depends(get_db),
 ):
     response.headers["Cache-Control"] = _CACHE

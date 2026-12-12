@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { useAuthStore } from '../lib/store';
 import { buildDeadlines, nextDeadline, parseDate, type Deadline } from '../lib/deadlines';
+import { openExternal } from '../lib/openExternal';
 
 /**
  * My deadlines: a dated F-1 checklist from the I-20 program start date (and visa interview date).
@@ -92,7 +93,7 @@ export default function DeadlinesScreen() {
                 <Text style={[s.itemTitle, { color: colors.textPrimary }]}>{d.title}</Text>
                 <Text style={{ color: tone(d) }}>{d.date} · {when(d)}</Text>
                 <Text style={{ color: colors.textSecondary }}>{d.detail}</Text>
-                <Pressable onPress={() => Linking.openURL(d.sourceUrl).catch(() => {})} accessibilityRole="link">
+                <Pressable onPress={() => openExternal(d.sourceUrl)} accessibilityRole="link">
                   <Text style={{ color: colors.primary }}>{d.kind === 'official' ? 'Official rule · source' : 'Suggestion · learn more'}</Text>
                 </Pressable>
               </View>

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Linking } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { Card } from './Card';
 import { useSavedState } from '../lib/useSavedState';
+import { openExternal } from '../lib/openExternal';
 
 /** Shared building blocks for the calculator screens (Student toolkit, Campus toolkit). */
 export type Colors = ReturnType<typeof useTheme>['colors'];
@@ -48,7 +49,7 @@ export function Out({ colors, title, big, lines = [], tone, source }: { colors: 
       <Text style={[s.kicker, { color: colors.textTertiary }]}>{title.toUpperCase()}</Text>
       <Text style={{ color: c, fontSize: 22, fontWeight: '800', marginTop: 4 }}>{big}</Text>
       {lines.map((l) => <Text key={l} style={{ color: colors.textSecondary, marginTop: 4 }}>{l}</Text>)}
-      {source ? <Text onPress={() => Linking.openURL(source).catch(() => {})} style={{ color: colors.primary, marginTop: 8 }} accessibilityRole="link">Official source</Text> : null}
+      {source ? <Text onPress={() => openExternal(source)} style={{ color: colors.primary, marginTop: 8 }} accessibilityRole="link">Official source</Text> : null}
     </Card>
   );
 }
