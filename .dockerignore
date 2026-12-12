@@ -14,3 +14,10 @@ LAUNCH/
 *.log
 *.md
 !README.md
+# Local docs, backups and outputs: never ship them in the image.
+Claude outputs/
+product-documentation/
+_git_backups/
+*.pdf
+*.bat
+*.ps1
