@@ -52,5 +52,9 @@ check('backup round-trips, skips photo logs and rejects anything that is not a c
   for (const bad of ['', 'nope', '[]', '{"app":"other","version":1,"data":{"a":"1"}}', '{"app":"landhere","version":1,"data":{"a":"{"}}', '{"app":"landhere","version":1,"data":{"a b":"1"}}', '{"app":"landhere","version":1,"data":{"a":1}}', '{"app":"landhere","version":1,"data":{}}'])
     assert.ok('error' in parseBackup(bad), bad);
 });
+check('backups carry user data, never the device sync switch', () => {
+  const data = JSON.parse(makeBackup([['account-sync', '"1"'], ['journey-ticks', '{"a":true}']], '2026-12-12')).data;
+  assert.deepEqual(Object.keys(data), ['journey-ticks']);
+});
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log('\nAll timeline and search checks passed.\n');

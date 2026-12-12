@@ -102,6 +102,24 @@ def _entitlement_for(db: Session, user: User) -> EntitlementOut:
     )
 
 
+def _notified_revocation(db: Session, platform_transaction_id: str) -> datetime | None:
+    """When the latest Apple refund/restore notification for this transaction
+    is a revocation, the time it arrived; otherwise None."""
+    last = (
+        db.query(PurchaseNotification)
+        .filter(
+            PurchaseNotification.platform == PLATFORM_IOS,
+            PurchaseNotification.platform_transaction_id == platform_transaction_id,
+            PurchaseNotification.notification_type.in_(_REVOKING_TYPES | _RESTORING_TYPES),
+        )
+        .order_by(PurchaseNotification.received_at.desc())
+        .first()
+    )
+    if last is not None and last.notification_type in _REVOKING_TYPES:
+        return last.received_at
+    return None
+
+
 def _link_purchase(
     db: Session,
     *,
@@ -130,6 +148,16 @@ def _link_purchase(
         )
         .first()
     )
+
+    if platform == PLATFORM_IOS and revoked_at is None:
+        # An Apple signed transaction is a snapshot: an old copy without
+        # revocationDate still verifies after a refund. So the client verify path
+        # may set a revocation but never clear one; only a REFUND_REVERSED
+        # notification restores. Covers a deleted-and-recreated account and a
+        # refund notification that arrived before the purchase row existed.
+        revoked_at = (existing.revoked_at if existing else None) or _notified_revocation(
+            db, platform_transaction_id
+        )
 
     if existing is not None and existing.user_id != current_user.id:
         # One store purchase, one LandHere account. Restoring on a second
@@ -333,7 +361,9 @@ def verify_google_purchase(
 class NotificationIn(BaseModel):
     # Apple posts {"signedPayload": "<JWS>"}. Bounded so an oversized body never
     # reaches the crypto path.
-    signedPayload: str = Field(..., min_length=1, max_length=100_000)
+    # A JWS is three base64url parts; anything else is rejected before the
+    # (comparatively costly) certificate-chain verification runs.
+    signedPayload: str = Field(..., min_length=1, max_length=100_000, pattern=r"^[\w-]+\.[\w-]+\.[\w-]+$")
 
 
 class NotificationAck(BaseModel):

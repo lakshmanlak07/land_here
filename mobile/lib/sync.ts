@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system/legacy';
 import api from './api';
 import { makeBackup } from './backup';
 
@@ -16,6 +17,26 @@ export async function localBackup(userId: string): Promise<string> {
   const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.endsWith(suffix));
   const pairs = (await AsyncStorage.multiGet(keys)).map(([k, raw]) => [k.slice(0, -suffix.length), raw] as const);
   return makeBackup(pairs, new Date().toISOString());
+}
+
+/**
+ * Delete everything this account saved on the phone: photo files (vault and move-in log) and every
+ * `:userId` key. Called after the account is deleted, so passport scans do not outlive it.
+ */
+export async function wipeDeviceData(userId: string): Promise<void> {
+  const suffix = `:${userId}`;
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.endsWith(suffix));
+  for (const name of ['doc-vault', 'move-in-log']) {
+    try {
+      const shots = JSON.parse((await AsyncStorage.getItem(`${name}${suffix}`)) ?? '[]') as { file?: unknown }[];
+      for (const s of Array.isArray(shots) ? shots : []) {
+        if (typeof s?.file === 'string' && /^(vault|movein)-\d+\.jpg$/.test(s.file)) {
+          await FileSystem.deleteAsync(`${FileSystem.documentDirectory}${s.file}`, { idempotent: true }).catch(() => {});
+        }
+      }
+    } catch { /* unreadable list: the keys below are still removed */ }
+  }
+  await AsyncStorage.multiRemove(keys);
 }
 
 export async function uploadNow(userId: string): Promise<void> {

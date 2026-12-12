@@ -2,7 +2,7 @@
  * Backup and restore of everything saved on this device for one account. Pure; checked by lib/timeline.check.ts.
  * Photo logs are left out: their entries point at image files that do not travel with a text backup.
  */
-export const BACKUP_SKIP = ['move-in-log', 'doc-vault'];
+export const BACKUP_SKIP = ['move-in-log', 'doc-vault', 'account-sync'];
 const NAME = /^[A-Za-z][\w:.-]{0,119}$/;
 const MAX = 2_000_000;
 

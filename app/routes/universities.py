@@ -22,6 +22,11 @@ FREE_RANKING_ROWS = 25
 _CACHE = "private, no-store"
 
 
+
+def _like_escape(s: str) -> str:
+    """Make % and _ literal in a LIKE pattern (escape char: backslash)."""
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
 @router.get("", response_model=list[UniversityListItem], dependencies=[Depends(_list_limit)])
 def list_universities(
     response: Response,
@@ -56,7 +61,7 @@ def list_universities(
         top_ids = (
             select(University.id)
             .where(University.has_full_score == True)
-            .order_by(University.landhere_score.desc())
+            .order_by(University.landhere_score.desc().nulls_last(), University.id)
             .limit(FREE_RANKING_ROWS)
         )
         query = query.filter(University.id.in_(top_ids))
@@ -64,17 +69,17 @@ def list_universities(
             response.headers["X-Pro-Required"] = "1"
 
     if search:
-        query = query.filter(University.name.ilike(f"%{search}%"))
+        query = query.filter(University.name.ilike(f"%{_like_escape(search)}%", escape="\\"))
     if max_tuition is not None:
         query = query.filter(University.tuition_out_of_state <= max_tuition)
     if state:
-        query = query.filter(University.state.ilike(state))
+        query = query.filter(University.state.ilike(_like_escape(state), escape="\\"))
 
     if not is_pro and offset >= FREE_RANKING_ROWS:
         return []
 
     return (
-        query.order_by(University.landhere_score.desc())
+        query.order_by(University.landhere_score.desc().nulls_last(), University.id)
         .offset(offset)
         .limit(limit)
         .all()

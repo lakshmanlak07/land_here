@@ -65,6 +65,7 @@ export default function MoveInLogScreen() {
     } catch { Alert.alert('Could not save the photo', 'Please try again.'); } finally { setBusy(false); }
   };
   const remove = (shot: Shot) => {
+    if (busy) return; // an add in flight holds the old list and would bring this photo back
     setShots(shots.filter((x) => x.id !== shot.id));
     FileSystem.deleteAsync(uriOf(shot.file), { idempotent: true }).catch(() => {});
   };

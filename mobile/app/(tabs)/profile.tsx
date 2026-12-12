@@ -29,6 +29,7 @@ import {
   verifyPurchaseForPlatform,
 } from '../../lib/purchaseStore';
 import { paywallHref } from '../../lib/pro';
+import { wipeDeviceData } from '../../lib/sync';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -78,6 +79,8 @@ export default function ProfileScreen() {
     setError(null);
     try {
       await api.delete('/account', { data: { password } });
+      const deletedId = useAuthStore.getState().user?.id;
+      if (deletedId) await wipeDeviceData(deletedId).catch(() => {});
       logout();
       useProgressStore.setState({ completedIds: {} });
       AsyncStorage.removeItem('journey_completed_ids').catch(() => {});

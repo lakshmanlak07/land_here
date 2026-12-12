@@ -87,6 +87,21 @@ assert not (_allow_credentials and "*" in _cors_origins), (
 # applies the most recently added middleware outermost, and CORS must attach its
 # headers to every response — including gzip-compressed bodies and error
 # responses — and answer preflight OPTIONS.
+# Refuse oversized bodies before they are read into memory (512 MB instance).
+# The largest legitimate body is the account copy (2M characters of JSON).
+MAX_BODY_BYTES = 5 * 1024 * 1024
+
+
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    # ponytail: Content-Length only. A chunked body without it is not capped
+    # here; add a streaming cap if a client ever sends one.
+    length = request.headers.get("content-length")
+    if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
+        return JSONResponse(status_code=413, content={"detail": "Request body too large."})
+    return await call_next(request)
+
+
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
