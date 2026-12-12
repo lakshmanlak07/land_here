@@ -22,7 +22,9 @@ class Settings(BaseSettings):
         return v
     # Short-lived access token (1 hour). Clients transparently exchange a refresh
     # token for a new one via POST /auth/refresh; see app/routes/auth.py.
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    # Short on purpose: logout revokes the refresh token, and an access token
+    # cannot be revoked, so this is how long one outlives a logout.
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     # Long-lived refresh token (30 days). Bounds how long a session can be kept
     # alive without re-entering credentials.
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30

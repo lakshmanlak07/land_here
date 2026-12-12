@@ -113,10 +113,13 @@ class PurchaseNotification(Base):
     """
 
     __tablename__ = "purchase_notifications"
+    __table_args__ = (
+        UniqueConstraint("notification_uuid", name="uq_purchase_notifications_notification_uuid"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     notification_uuid: Mapped[str] = mapped_column(
-        String(64), nullable=False, unique=True
+        String(64), nullable=False
     )
     notification_type: Mapped[str] = mapped_column(String(64), nullable=False)
     subtype: Mapped[str | None] = mapped_column(String(64))

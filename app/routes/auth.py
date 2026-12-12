@@ -4,14 +4,14 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user, parse_subject_uuid
-from app.core.rate_limit import enforce_limit, rate_limiter
+from app.core.rate_limit import _client_ip as client_ip, enforce_limit, rate_limiter
 from app.core.security import (
     hash_password,
     verify_password,
@@ -150,14 +150,19 @@ def register(body: UserRegister, db: Session = Depends(get_db)):
     response_model=TokenOut,
     dependencies=[Depends(_login_limit)],
 )
-def login(body: UserLogin, db: Session = Depends(get_db)):
+def login(body: UserLogin, request: Request, db: Session = Depends(get_db)):
     # Per-account bucket on top of the per-IP limit: blunts distributed
     # credential stuffing against one account. Applied before the password check
     # and regardless of whether the account exists, so the 429 itself can't be
     # used to enumerate accounts. Window is short (15 min) to keep lockout-abuse
     # (attacker deliberately exhausting someone's bucket) an annoyance, not a
     # durable denial of access.
-    enforce_limit(f"rl:auth_login_email:{body.email}", limit=10, window_seconds=900)
+    # Two buckets. Per email+IP (tight) stops guessing from one place. Per email
+    # (loose) still caps distributed stuffing against one account, but needs
+    # ~100 failures an hour, so an attacker can no longer lock a victim out
+    # with 10 wrong passwords.
+    enforce_limit(f"rl:auth_login_email_ip:{body.email}:{client_ip(request)}", limit=10, window_seconds=900)
+    enforce_limit(f"rl:auth_login_email:{body.email}", limit=100, window_seconds=3600)
 
     user = db.query(User).filter(User.email == body.email).first()
     # Always run exactly one password verification — against the real hash when

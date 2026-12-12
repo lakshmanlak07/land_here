@@ -48,6 +48,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/land_here
         run: alembic upgrade head
+      - name: Models match migrations (no autogenerate drift)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/land_here
+        run: alembic check
       - name: Dependency audit
         run: pip install pip-audit && pip-audit -r requirements.txt
 

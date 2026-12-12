@@ -82,6 +82,9 @@ else:
 
 # (timestamps) per key. Trimmed to the active window on each check.
 _hits: dict[str, list[float]] = defaultdict(list)
+# Each key's own window, so a sweep triggered by a 60 s bucket never drops a
+# 1 h bucket that has merely been quiet for a minute (which would reset it).
+_windows: dict[str, int] = {}
 _lock = threading.Lock()
 
 # Without eviction, every distinct (bucket, client-IP) key would live forever —
@@ -121,10 +124,13 @@ def _maybe_sweep(now: float, window_seconds: int) -> None:
         and len(_hits) < _SWEEP_WHEN_KEYS_EXCEED
     ):
         return
-    cutoff = now - window_seconds
-    stale = [k for k, ts in _hits.items() if not ts or ts[-1] <= cutoff]
+    stale = [
+        k for k, ts in _hits.items()
+        if not ts or ts[-1] <= now - _windows.get(k, window_seconds)
+    ]
     for k in stale:
         del _hits[k]
+        _windows.pop(k, None)
     _last_sweep = now
 
     # Sweeping only removes fully-expired keys.  If the map is still at the
@@ -133,6 +139,7 @@ def _maybe_sweep(now: float, window_seconds: int) -> None:
         oldest = sorted(_hits, key=lambda k: _hits[k][-1] if _hits[k] else 0.0)
         for k in oldest[:_EVICT_BATCH]:
             del _hits[k]
+            _windows.pop(k, None)
         logger.warning(
             "Rate limiter: in-memory key ceiling reached; evicted %d least-recent "
             "buckets (tracked=%d, ceiling=%d)",
@@ -152,6 +159,7 @@ def _memory_check(key: str, *, limit: int, window_seconds: int) -> None:
             global _last_sweep
             _last_sweep = 0.0
         _maybe_sweep(now, window_seconds)
+        _windows[key] = window_seconds
         timestamps = _hits[key]
         timestamps[:] = [t for t in timestamps if t > cutoff]
         if len(timestamps) >= limit:
@@ -229,6 +237,7 @@ def reset_for_tests() -> None:
     global _degraded_until, _degraded_logged_at, _last_sweep
     with _lock:
         _hits.clear()
+        _windows.clear()
     _degraded_until = 0.0
     _degraded_logged_at = 0.0
     _last_sweep = 0.0
