@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { Chips, Hint, In, Out, useSaved, type Colors } from '../components/ToolUI';
 import { LIFE_GROUPS, LIFE_KIT, runLife, type LifeGroup, type LifeTool } from '../lib/lifeKit';
+import { openExternal } from '../lib/openExternal';
 
 /**
  * Life kit: every tool from one typed registry (lib/lifeKit.ts, checked by lib/lifeKit.check.ts).
@@ -65,7 +66,7 @@ function ToolForm({ tool, colors }: { tool: LifeTool; colors: Colors }) {
     {res ? <Out colors={colors} title={tool.title} big={res.big} lines={res.lines} tone={res.tone} source={tool.source} />
       : touched ? <Hint colors={colors} text="Check the inputs: something is missing or out of range." /> : null}
     {tool.note ? <Hint colors={colors} text={tool.note} /> : null}
-    {tool.source && !res ? <Text onPress={() => Linking.openURL(tool.source!).catch(() => {})} style={{ color: colors.primary }} accessibilityRole="link">Official source</Text> : null}
+    {tool.source && !res ? <Text onPress={() => openExternal(tool.source)} style={{ color: colors.primary }} accessibilityRole="link">Official source</Text> : null}
   </>);
 }
 

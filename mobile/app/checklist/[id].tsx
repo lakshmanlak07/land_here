@@ -18,6 +18,7 @@ import { POLICY_REVIEWED } from '../../lib/checklistsMore';
 import { useProGate } from '../../lib/pro';
 import { PartnerLinks } from '../../components/PartnerLinks';
 import { checklistHtml, shareText, CHECKLIST_BY_ID, grouped, NO_EXTRA, progress, sanitizeExtra, withCustom, type TaskMeta } from '../../lib/checklists';
+import { openExternal } from '../../lib/openExternal';
 
 /** Lists that show partner cards, and which placement. */
 const PARTNER_PLACEMENT: Record<string, string> = {
@@ -197,7 +198,7 @@ export default function ChecklistScreen() {
                         </Pressable>
                       ) : null}
                       {i.sourceUrl ? (
-                        <Pressable onPress={() => Linking.openURL(i.sourceUrl!).catch(() => {})} accessibilityRole="link" style={[s.btn, { borderColor: colors.primary }]}>
+                        <Pressable onPress={() => openExternal(i.sourceUrl)} accessibilityRole="link" style={[s.btn, { borderColor: colors.primary }]}>
                           <Ionicons name="open-outline" size={16} color={colors.primary} />
                           <Text style={{ color: colors.primary, fontWeight: '700' }}>Official source</Text>
                         </Pressable>

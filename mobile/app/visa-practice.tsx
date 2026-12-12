@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { useSavedState } from '../lib/useSavedState';
 import { JOB_QUESTIONS, practiceOrder, QUESTIONS, readiness, sanitizeRatings, VISA_SOURCE, type Rating } from '../lib/visaPractice';
+import { openExternal } from '../lib/openExternal';
 
 /**
  * Interview practice: one question at a time, answer out loud against a timer, reveal what a strong answer covers,
@@ -77,7 +78,7 @@ export default function VisaPracticeScreen() {
         )}
         <Pressable onPress={restart} accessibilityRole="button"><Text style={{ color: colors.primary, textAlign: 'center' }}>Shuffle questions</Text></Pressable>
         {jobs ? null : (
-          <Pressable onPress={() => Linking.openURL(VISA_SOURCE).catch(() => {})} accessibilityRole="link">
+          <Pressable onPress={() => openExternal(VISA_SOURCE)} accessibilityRole="link">
             <Text style={{ color: colors.primary }}>Official: US student visa information</Text>
           </Pressable>
         )}

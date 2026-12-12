@@ -62,6 +62,9 @@ async function performRefresh(): Promise<string | null> {
       return null;
     }
     const pair = (await res.json()) as TokenOut;
+    // The user may have logged out (or switched account) while this request
+    // was in flight: never write a fresh pair over a session that has ended.
+    if (useAuthStore.getState().refreshToken !== refreshToken) return null;
     if (pair?.access_token && pair?.refresh_token) {
       setTokens(pair.access_token, pair.refresh_token);
       return pair.access_token;

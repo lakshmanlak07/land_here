@@ -8,6 +8,13 @@
 # exists, we force a single worker in that case and say so loudly.
 set -e
 
+# ENV defaults to development in code, which turns off every production guard
+# (and lets the mailer log reset codes). A container must say which it is.
+if [ -z "${ENV:-}" ]; then
+  echo "ERROR: ENV is not set. Use ENV=production (or ENV=development locally)." >&2
+  exit 1
+fi
+
 alembic upgrade head
 
 # Prune old counts, spent reset codes and long-expired refresh tokens.

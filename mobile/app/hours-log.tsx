@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { useAuthStore } from '../lib/store';
 import { summarizeWeeks, weekStartOf, WEEKLY_LIMIT_IN_SESSION, WORK_RULE_SOURCE, type Shift, type WeekSummary } from '../lib/workHours';
+import { openExternal } from '../lib/openExternal';
 
 /** On-campus hours log: weekly totals vs the F-1 20-hour in-session limit. Maths in lib/workHours.ts. Saved per account. */
 type Saved = { shifts: Shift[]; breakWeeks: string[] };
@@ -68,7 +69,7 @@ export default function HoursLogScreen() {
         <Text style={{ color: colors.textSecondary }}>
           F-1 students can work up to {WEEKLY_LIMIT_IN_SESSION} hours a week on campus while school is in session, and full-time during official breaks. Off-campus work needs separate authorization.
         </Text>
-        <Pressable onPress={() => Linking.openURL(WORK_RULE_SOURCE).catch(() => {})} accessibilityRole="link">
+        <Pressable onPress={() => openExternal(WORK_RULE_SOURCE)} accessibilityRole="link">
           <Text style={{ color: colors.primary }}>Official rule · USCIS</Text>
         </Pressable>
         <Card>

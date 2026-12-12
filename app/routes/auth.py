@@ -124,6 +124,9 @@ def register(body: UserRegister, db: Session = Depends(get_db)):
     # body.email is already normalized (trimmed + lower-cased) by the schema, so
     # this pre-check and the unique constraint both compare the canonical form.
     if db.query(User).filter(User.email == body.email).first():
+        # Spend the same bcrypt time as a real signup, so response time does
+        # not reveal which emails already have an account.
+        verify_password(body.password, _DUMMY_PASSWORD_HASH)
         raise HTTPException(status_code=400, detail=_REGISTER_REJECTED)
     user = User(
         email=body.email,
@@ -210,7 +213,11 @@ def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
 
     # Re-check the user still exists so a deleted account's outstanding refresh
     # token can no longer mint access tokens.
-    user = db.query(User).filter(User.id == user_id).first()
+    # FOR UPDATE: a password reset bumps users.token_version and revokes every
+    # refresh token. Locking the user row serializes this rotation with it, so a
+    # reset can never land between the claim below and the new token's insert
+    # (which would leave one refresh token alive after the reset).
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
     if user is None:
         raise _INVALID_REFRESH
 
@@ -347,7 +354,9 @@ def password_forgot(body: PasswordForgotRequest, background: BackgroundTasks, db
 )
 def password_reset(body: PasswordResetRequest, db: Session = Depends(get_db)):
     """Set a new password with a valid code, then sign out every device."""
-    enforce_limit(f"rl:auth_pw_reset_email:{body.email}", limit=10, window_seconds=3600)
+    # No per-email bucket here: it let anyone block a victim's reset with junk
+    # codes. Guessing is already capped per code (5 attempts) and new codes per
+    # email (3 an hour at /password/forgot), so at most ~15 guesses an hour.
     user = db.query(User).filter(User.email == body.email).first()
     record = None
     if user:

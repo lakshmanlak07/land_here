@@ -16,6 +16,9 @@ entitled, and it goes through Apple's signature.
 
 from __future__ import annotations
 
+import base64
+import binascii
+import json
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -574,7 +577,31 @@ class GoogleNotificationIn(BaseModel):
     see the endpoint docstring.
     """
 
-    purchase_token: str = Field(..., min_length=1, max_length=4096)
+    purchase_token: str | None = Field(None, min_length=1, max_length=4096)
+    message: dict | None = None
+
+    def token(self) -> str | None:
+        """The purchase token, from the flat form or the Pub/Sub envelope.
+        Pub/Sub's decoded data carries it under oneTimeProductNotification or
+        voidedPurchaseNotification (refunds); a testNotification has none."""
+        if self.purchase_token:
+            return self.purchase_token
+        data = (self.message or {}).get("data")
+        if not isinstance(data, str) or len(data) > 16384:
+            return None
+        try:
+            payload = json.loads(base64.b64decode(data, validate=True))
+        except (ValueError, binascii.Error):
+            return None
+        if not isinstance(payload, dict):
+            return None
+        for key in ("oneTimeProductNotification", "voidedPurchaseNotification"):
+            inner = payload.get(key)
+            if isinstance(inner, dict):
+                tok = inner.get("purchaseToken")
+                if isinstance(tok, str) and 0 < len(tok) <= 4096:
+                    return tok
+        return None
 
 
 @router.post(
@@ -635,8 +662,13 @@ def google_play_notification(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized."
         )
 
+    purchase_token = body.token()
+    if purchase_token is None:
+        # Acknowledge, so Pub/Sub stops retrying a message we can never act on.
+        return NotificationAck(received=True, duplicate=False, action="none")
+
     try:
-        purchase = fetch_purchase(body.purchase_token)
+        purchase = fetch_purchase(purchase_token)
     except GooglePlayUnavailable:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

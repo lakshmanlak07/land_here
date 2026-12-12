@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Linking } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/Card';
 import { In, useSaved } from '../components/ToolUI';
 import { localLinks, NATIONAL, siteHost, universityLinks, type ResLink } from '../lib/resources';
+import { openExternal } from '../lib/openExternal';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -27,7 +28,7 @@ export default function MyCampusScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
   const rows = (links: ResLink[]) => links.map((l) => (
-    <Card key={l.id} onPress={() => { Linking.openURL(l.url).catch(() => {}); }}>
+    <Card key={l.id} onPress={() => { openExternal(l.url); }}>
       <View style={s.row} accessible accessibilityRole="link" accessibilityLabel={`${l.title}. ${l.sub}. Opens in your browser.`}>
         <Ionicons name={l.icon as IoniconName} size={22} color={colors.primary} />
         <View style={{ flex: 1 }}>

@@ -218,3 +218,44 @@ def test_a_trickled_request_body_hits_the_total_deadline():
         return statuses[0]
 
     assert asyncio.run(scenario()) == 499
+
+
+def test_chunked_body_over_the_cap_is_refused():
+    """No Content-Length (chunked): the cap must still hold, counted as it arrives."""
+    import asyncio
+
+    from app.core.middleware import BodySizeLimitMiddleware
+
+    reached = {"app": False}
+
+    async def app(scope, receive, send):
+        while True:
+            m = await receive()
+            if m["type"] == "http.disconnect" or not m.get("more_body"):
+                break
+        reached["app"] = True
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    chunks = [{"type": "http.request", "body": b"x" * 600, "more_body": True} for _ in range(5)]
+    sent = []
+
+    async def receive():
+        return chunks.pop(0) if chunks else {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(m):
+        sent.append(m)
+
+    mw = BodySizeLimitMiddleware(app, max_bytes=1000)
+    asyncio.run(mw({"type": "http", "headers": []}, receive, send))
+    assert sent[0]["status"] == 413
+    assert len([m for m in sent if m["type"] == "http.response.start"]) == 1
+
+    sent.clear()
+    asyncio.run(mw({"type": "http", "headers": [(b"content-length", b"5000")]}, receive, send))
+    assert sent[0]["status"] == 413
+
+
+def test_body_under_the_cap_passes(client):
+    r = client.post("/events", json={"name": "x"})
+    assert r.status_code != 413
