@@ -45,7 +45,7 @@ services:
       - key: TRUSTED_PROXY_HOPS
         value: "1"
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: "60"
+        value: "15"
       - key: REFRESH_TOKEN_EXPIRE_MINUTES
         value: "43200"
       - key: UNSPLASH_ACCESS_KEY

@@ -378,7 +378,7 @@ def test_blank_typed_vars_fall_back_to_defaults():
     assert s.APPLE_ACCEPT_SANDBOX is False
     assert s.GOOGLE_ACCEPT_TEST_PURCHASES is False
     assert s.TRUSTED_PROXY_HOPS == 1
-    assert s.ACCESS_TOKEN_EXPIRE_MINUTES == 60
+    assert s.ACCESS_TOKEN_EXPIRE_MINUTES == 15
 
 
 def test_whitespace_only_typed_var_also_falls_back():
