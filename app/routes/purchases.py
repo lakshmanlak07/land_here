@@ -123,6 +123,27 @@ def _notified_revocation(db: Session, platform_transaction_id: str) -> datetime 
     return None
 
 
+def _apply_late_refund(db: Session, platform: str, platform_transaction_id: str) -> None:
+    """Close the insert race: a REFUND that lands while the purchase row is
+    being created finds no row, so the handler only stores the notification.
+    Re-check once the row is committed and revoke if needed."""
+    if platform != PLATFORM_IOS:
+        return
+    row = (
+        db.query(Purchase)
+        .filter(
+            Purchase.platform == platform,
+            Purchase.platform_transaction_id == platform_transaction_id,
+        )
+        .first()
+    )
+    if row is not None and row.revoked_at is None:
+        late = _notified_revocation(db, platform_transaction_id)
+        if late is not None:
+            row.revoked_at = late
+            db.commit()
+
+
 def _link_purchase(
     db: Session,
     *,
@@ -219,6 +240,7 @@ def _link_purchase(
             existing.transaction_id = transaction_id
             existing.revoked_at = revoked_at
             db.commit()
+        _apply_late_refund(db, platform, platform_transaction_id)
         return
 
     # Re-verification (restore, reinstall, new device): refresh the mutable

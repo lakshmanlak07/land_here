@@ -48,3 +48,28 @@ def test_reset_code_hash_is_keyed():
 
     assert _hash_code("12345678") != hashlib.sha256(b"12345678").hexdigest()
     assert _hash_code("12345678") == _hash_code("12345678")
+
+
+def test_refund_that_lands_during_the_purchase_insert_is_applied(client):
+    """A REFUND stored while no purchase row existed is applied right after the row commits."""
+    from datetime import datetime, timezone
+
+    from app.models.purchase import PLATFORM_IOS, Purchase, PurchaseNotification
+    from app.routes.purchases import _apply_late_refund
+    from tests.conftest import TestingSessionLocal
+
+    r = client.post("/auth/register", json={"email": f"r{uuid.uuid4().hex[:10]}@example.com", "password": "password123"})
+    uid = uuid.UUID(client.get("/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()["id"])
+    txn = f"race-{uuid.uuid4().hex[:12]}"
+    now = datetime.now(timezone.utc)
+    db = TestingSessionLocal()
+    try:
+        db.add(Purchase(user_id=uid, platform=PLATFORM_IOS, platform_transaction_id=txn, product_id="com.landhere.app.pro",
+                        environment="Sandbox", purchased_at=now, verified_at=now))
+        db.add(PurchaseNotification(notification_uuid=uuid.uuid4().hex, notification_type="REFUND",
+                                    platform=PLATFORM_IOS, platform_transaction_id=txn))
+        db.commit()
+        _apply_late_refund(db, PLATFORM_IOS, txn)
+        assert db.query(Purchase).filter(Purchase.platform_transaction_id == txn).one().revoked_at is not None
+    finally:
+        db.close()
