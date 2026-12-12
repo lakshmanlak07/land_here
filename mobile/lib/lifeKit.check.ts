@@ -29,14 +29,14 @@ check('money', () => {
   near(v('paycheck', { hours: '15', wage: '16' }), 1040);
   near(v('salary', { wage: '20', hours: '40' }), 41600);
   near(v('buyVsRent', { buy: '120', resale: '40', rent: '50' }), 30);
-  near(v('subscriptions', { list: '10, 12.99, 5' }), 335.88);
+  near(v('subscriptions', { list: '10; 12.99; 5' }), 335.88);
   near(v('unitPrice', { priceA: '4', sizeA: '500', priceB: '6', sizeB: '1000' }), 0.6);
-  near(v('rentBySize', { rent: '3000', mine: '150', others: '150, 200' }), 900);
+  near(v('rentBySize', { rent: '3000', mine: '150', others: '150; 200' }), 900);
   near(v('utilitySplit', { bill: '120', myDays: '30', allDays: '90' }), 40);
   near(v('discount', { price: '15', pct: '10', uses: '20' }), 30);
 });
 check('study', () => {
-  near(v('categoryAvg', { scores: '80, 90, 70, 100', drop: '1' }), 90);
+  near(v('categoryAvg', { scores: '80; 90; 70; 100', drop: '1' }), 90);
   near(v('studyPerDay', { hours: '20', days: '10' }), 2);
   near(v('pomodoro', { hours: '2' }), 4);
   near(v('reading', { pages: '30', wordsPerPage: '300', wpm: '250' }), 36);
@@ -45,7 +45,7 @@ check('study', () => {
   near(v('letter', { pct: '88' }), 3.3);
   near(v('latePenalty', { score: '90', perDay: '10', days: '2' }), 72);
   near(v('zscore', { score: '75', mean: '65', sd: '10' }), 84.1, 0.1);
-  near(v('dropLowest', { scores: '60, 80, 90' }), 85);
+  near(v('dropLowest', { scores: '60; 80; 90' }), 85);
 });
 check('life', () => {
   near(v('wakeFor', { classTime: '8:00', commute: '20', ready: '40' }), 7);
@@ -72,7 +72,7 @@ check('visa and travel', () => {
   near(v('bagSize', { l: '70', w: '45', h: '30' }), 145);
   near(v('layover', { minutes: '90', kind: 'intl_dom' }), -30);
   near(v('jetLagDays', { zones: '10.5', direction: 'east' }), 11);
-  near(v('cashDeclare', { amounts: '6000, 5000' }), 11000);
+  near(v('cashDeclare', { amounts: '6000; 5000' }), 11000);
   near(v('bagFee', { overweight: '100', extraBag: '150' }), 100);
   near(v('leaveBy', { flight: '21:00', travel: '120', intl: 'yes' }), 16);
   near(v('tripPerDay', { total: '1200', days: '12' }), 100);
@@ -123,16 +123,28 @@ check('money abroad', () => {
 });
 check('visa money, loans, roommates, offers', () => {
   near(v('fundsProof', { savings: '20000', loan: '30000', scholarship: '5000', other: '0', need: '60000' }), -5000);
-  near(v('loanTranches', { amounts: '10000, 5000', rates: '84, 87' }), 1275000);
-  assert.equal(v('loanTranches', { amounts: '10000, 5000', rates: '84' }), undefined);
-  near(v('rateLog', { seen: '86, 84.5, 85', target: '85' }), 84.5);
-  assert.equal(runLife('rateLog', { seen: '86, 84.5, 85', target: '85' }, ctx)!.big, 'Target reached');
-  near(v('settleUp', { paid: '300, 0, 150' }), 150);
-  assert.deepEqual(runLife('settleUp', { paid: '300, 0, 150' }, ctx)!.lines, ['Person 1 gets back $150.00.', 'Person 2 pays $150.00.', 'Person 3 is even.']);
+  near(v('loanTranches', { amounts: '10000; 5000', rates: '84; 87' }), 1275000);
+  assert.equal(v('loanTranches', { amounts: '10000; 5000', rates: '84' }), undefined);
+  near(v('rateLog', { seen: '86; 84.5; 85', target: '85' }), 84.5);
+  assert.equal(runLife('rateLog', { seen: '86; 84.5; 85', target: '85' }, ctx)!.big, 'Target reached');
+  near(v('settleUp', { paid: '300; 0; 150' }), 150);
+  assert.deepEqual(runLife('settleUp', { paid: '300; 0; 150' }, ctx)!.lines, ['Person 1 gets back $150.00.', 'Person 2 pays $150.00.', 'Person 3 is even.']);
   near(v('cashFlow', { start: '5000', income: '800', costs: '1500', tuition: '3000', tuitionMonth: '2', months: '4' }), -800);
   assert.equal(runLife('cashFlow', { start: '5000', income: '800', costs: '1500', tuition: '3000', tuitionMonth: '2', months: '4' }, ctx)!.big, 'You run short in month 3');
   near(v('offerCompare', { salaryA: '90000', costA: '3000', sponsorA: 'no', salaryB: '80000', costB: '2000', sponsorB: 'yes' }), -2000);
   near(v('jobPace', { days: '70', perOffer: '100' }), 20);
 });
+check('amounts: a comma groups digits, never separates values (CON-01)', () => {
+  near(v('cashDeclare', { amounts: '10,500' }), 10500);
+  assert.equal(runLife('cashDeclare', { amounts: '10,500' }, ctx)!.big, 'Yes, declare it');
+  near(v('cashDeclare', { amounts: '1,00,000' }), 100000);
+  near(v('cashDeclare', { amounts: '$6,000\n₹0; 5,000' }), 11000);
+  assert.equal(runLife('cashDeclare', { amounts: '10000' }, ctx)!.big, 'No declaration needed');
+  assert.equal(runLife('cashDeclare', { amounts: '6000, 5000' }, ctx)!.tone, 'bad');
+  assert.equal(runLife('cashDeclare', { amounts: '1,0000' }, ctx)!.tone, 'bad');
+  assert.equal(v('subscriptions', { list: '10, 12.99, 5' }), undefined);
+  assert.ok(!LIFE_KIT.some((t) => t.fields.some((f) => /comma separated/i.test(f.label))));
+});
+
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log('\nAll life kit checks passed.\n');

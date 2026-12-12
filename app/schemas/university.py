@@ -1,5 +1,13 @@
 import uuid
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator
+
+from app.core.url_normalise import normalise_official_url
+
+# Rows ingested before the normaliser hold bare hosts ("www.mit.edu/") that the
+# app cannot open; normalise on the way out too, so no re-ingest is needed.
+OfficialUrl = Annotated[str | None, BeforeValidator(normalise_official_url)]
 
 
 class UniversityListItem(BaseModel):
@@ -20,7 +28,7 @@ class UniversityDetail(BaseModel):
     id: uuid.UUID
     name: str
     state: str | None
-    official_url: str | None
+    official_url: OfficialUrl
 
     landhere_score: float | None
     research_score: float | None
