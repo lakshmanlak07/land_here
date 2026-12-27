@@ -1,24 +1,47 @@
 # LandHere — Project Status
 
-> ## v0.1.0-rc.4 — CODE-SIDE RELEASE CANDIDATE
->
-> **Not launched. Not deployed. Not submitted to any store. Never run on a
-> physical device.**
->
-> Commit `1349b6076b35730347a797c6be9f30ffb8425065`. Every code-side gate passes
-> from a clean worktree and clean installs — evidence in
-> `LAUNCH/RC4_VERIFICATION.md`.
->
-> What remains is **entirely external**: an Apple account, a Google Play account,
-> a deployed backend, a lawyer's review, and real-device testing. Each is listed
-> as a blocked gate in the verification record. None can be closed by writing
-> code.
+_Snapshot of **2026-12-26**, describing `main` at `d393350` plus the deep-link
+guard described below. Written from checks run that day, not from memory._
 
-_Honest snapshot as of **2026-08-01**, describing **v0.1.0-rc.3**._
-_Written by reading the codebase, running the test suites, and executing the
-migrations — not from memory. Supersedes the 2026-06-16 snapshot, which predates
-the rankings fixes, the onboarding redesign, both security hardening rounds, and
-the decision to ship free._
+> **Not launched. Not deployed. Not submitted to any store. Never run on a
+> physical device.** The code-side checks pass. What is left needs the owner:
+> store accounts, hosting, legal review and a real phone.
+
+## Current state
+
+| Check (2026-12-26) | Result |
+|---|---|
+| Backend tests, including PostgreSQL integration | **264 passed** |
+| `alembic upgrade head`, then `alembic check` | clean, no drift |
+| `pip-audit` | no known vulnerabilities |
+| Mobile `tsc`, `eslint`, `npm run check` | clean |
+| `expo-doctor` | 18/18 |
+| Android production bundle | exports |
+| `npm audit --omit=dev` (mobile) | **16 open**: 7 high, 9 moderate, 0 critical |
+
+**The 16 mobile advisories.** `npm audit fix` clears none of them on Expo SDK 54.
+Most are in tools that run on the build machine (`tar`, `glob`, `minimatch`,
+`image-size`). The one a stranger could reach in the shipped app is
+`decode-uri-component`: a malformed `landhere://` link could freeze it.
+`mobile/lib/links.ts` now sends such links to the home screen before they are
+parsed. The real fix is a newer Expo SDK; do it together with the first
+real-device pass, because it changes native code.
+
+**Blocking launch, owner only**
+
+1. Apple Developer and Google Play accounts, then the placeholders in
+   `mobile/eas.json` (`ascAppId`, `appleTeamId`, service account key).
+2. A deployed backend (`LAUNCH/DEPLOYMENT_RUNBOOK.md`). On 2026-12-26 the
+   `landhere-api-staging` and `landhere-api` addresses on Render returned 404.
+3. `UNSPLASH_ACCESS_KEY` on the server, and the old client-side key rotated.
+4. Apple's public root certificate in `vendor/apple-root-ca/`. Until it is there,
+   App Store purchase verification returns 503.
+5. Legal review, and hosted privacy, terms and support pages.
+6. A full pass of `LAUNCH/STAGING_DEVICE_QA.md` on a real phone.
+
+---
+
+## About the app
 
 LandHere is an information-first mobile companion for international students: it
 walks a student from accepting an offer, through the visa process and departure,
@@ -47,6 +70,10 @@ TanStack Query for server state, Axios).
 > substantially out of date.
 
 ---
+
+> **Everything below is the snapshot of 2026-08-01 (v0.1.0-rc.3), kept as history.**
+> Branches, test counts and advisory counts in it are out of date. Where it
+> disagrees with "Current state" above, the section above is right.
 
 ## 1. Release state
 

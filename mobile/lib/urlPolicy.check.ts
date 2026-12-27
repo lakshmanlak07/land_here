@@ -201,6 +201,8 @@ check('every Expo Router route file has a default export', () => {
   const missing: string[] = [];
   eachSource('app', (rel, code) => {
     if (!/\.tsx$/.test(rel)) return;
+    // Expo Router's link hook, not a screen: it has a named export by design.
+    if (rel === 'app/+native-intent.tsx') return;
     // `export default function X`, `export default X`, `export default (`, …
     if (!/export\s+default\b/.test(code)) missing.push(rel);
   });
